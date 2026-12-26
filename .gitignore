@@ -48,3 +48,4 @@ local.properties
 .agent/HANDOFF.md
 .agent/screens_manifest.txt
 graphify-out/
+.idea/
