@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Dark industrial base -->
+    <path
+        android:fillColor="#0B0F14"
+        android:pathData="M0,0H108V108H0Z" />
+
+    <!-- Subtle concentric RF radar rings -->
+    <path
+        android:strokeColor="#141B24"
+        android:strokeWidth="0.9"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <path
+        android:strokeColor="#1A2432"
+        android:strokeWidth="0.8"
+        android:strokeAlpha="0.8"
+        android:pathData="M54,16 A38,38 0 1,1 53.99,16 Z" />
+    <path
+        android:strokeColor="#141B24"
+        android:strokeWidth="0.8"
+        android:strokeAlpha="0.7"
+        android:pathData="M54,5 A49,49 0 1,1 53.99,5 Z" />
+
+    <!-- Subtle diagonal precision crosshairs -->
+    <path
+        android:strokeColor="#1A2432"
+        android:strokeWidth="0.6"
+        android:strokeAlpha="0.45"
+        android:pathData="M18,18 L90,90 M90,18 L18,90" />
+    <path
+        android:strokeColor="#1A2432"
+        android:strokeWidth="0.6"
+        android:strokeAlpha="0.35"
+        android:pathData="M54,4 L54,104 M4,54 L104,54" />
+</vector>

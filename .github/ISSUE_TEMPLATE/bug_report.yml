@@ -1,0 +1,77 @@
+name: Bug Report
+description: Report a reproducible bug in PingLynx.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! Please redact private BSSIDs, internal IPs, credentials, and **never attach confidential `.esx` files**.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A concise summary of what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Numbered steps to reproduce the issue.
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: PingLynx Version
+      placeholder: "3.0.0 (or 3.1.0-debug)"
+    validations:
+      required: true
+  - type: dropdown
+    id: android_version
+    attributes:
+      label: Android Version
+      options:
+        - Android 11 (API 30)
+        - Android 12 (API 31/32)
+        - Android 13 (API 33)
+        - Android 14 (API 34)
+        - Android 15 (API 35)
+        - Android 16 (API 36)
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - Status Dashboard
+        - RF Analyzer / Spectrum / Cellular / BLE
+        - LAN Discovery / Topology / Network Guard
+        - RF/AR Mapper & Heatmaps
+        - Smart Diagnose / PingLynx AI
+        - Pro Tools (SSH / SNMP / Vault / Transfer / iperf3)
+        - Exports (.esx / HTML / PDF / SAF)
+        - Settings / Permissions
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy Check
+      options:
+        - label: I removed any personal paths, private BSSIDs, internal IPs, tokens, or passwords.
+          required: true
+        - label: I did not attach confidential `.esx` archives or customer floor plans.
+          required: true

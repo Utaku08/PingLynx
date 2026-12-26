@@ -1,0 +1,50 @@
+# IDE & Gradle
+*.iml
+.gradle/
+.gradle
+/.kotlin/
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/codeStyles/
+.DS_Store
+
+# Build outputs & native artifacts
+build/
+/build
+app/build/
+/captures
+.externalNativeBuild
+.cxx
+release-artifacts/
+*.apk
+*.aab
+*.log
+
+# Raw unrenamed screenshots
+screen/
+
+# Secrets, signing keys & local environment
+*.jks
+*.keystore
+keystore.properties
+local.properties
+/local.properties
+*.pem
+.env
+.env.*
+
+# Local/customer inputs
+*.esx
+/WiProber_files/
+
+# Agent working state & AST graph cache
+.agent/
+.agent/CYCLE.md
+.agent/HANDOFF.md
+.agent/screens_manifest.txt
+graphify-out/

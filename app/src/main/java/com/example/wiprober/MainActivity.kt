@@ -1,0 +1,296 @@
+package com.example.wiprober
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.wiprober.mapper.engine.SystemPreflightEngine
+import com.example.wiprober.mapper.engine.ThrottleDisableResult
+import com.example.wiprober.mapper.ui.MapperSettingsViewModel
+import com.example.wiprober.mapper.ui.SettingsEvent
+import com.example.wiprober.ui.PingLynxAppShell
+import com.example.wiprober.ui.PingLynxRoute
+import com.example.wiprober.ui.features.analyzer.AnalyzerViewModel
+import com.example.wiprober.ui.features.dashboard.StatusDashboardViewModel
+import com.example.wiprober.ui.features.discovery.DiscoveryViewModel
+import com.example.wiprober.ui.features.mapper.MapperViewModel
+import com.example.wiprober.ui.features.projects.EsxProjectsViewModel
+import com.example.wiprober.ui.features.projects.PendingNewProjectPlan
+import com.example.wiprober.ui.theme.PingLynxTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Single-activity Jetpack Compose Material 3 entry point uniting Statut, Réseau,
+ * Mapper, Outils, Projets `.esx`, and Settings under [PingLynxTheme].
+ */
+class MainActivity : ComponentActivity() {
+
+    private val statusVm: StatusDashboardViewModel by viewModels { StatusDashboardViewModel.Factory(this) }
+    private val analyzerVm: AnalyzerViewModel by viewModels { AnalyzerViewModel.Factory(this) }
+    private val discoveryVm: DiscoveryViewModel by viewModels { DiscoveryViewModel.Factory(this) }
+    private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
+    private val esxProjectsVm: EsxProjectsViewModel by viewModels { EsxProjectsViewModel.Factory(this) }
+    private val settingsVm: MapperSettingsViewModel by viewModels { MapperSettingsViewModel.Factory(this) }
+
+    private val preflightEngine by lazy { SystemPreflightEngine(this) }
+    private val preflightFeedback = MutableStateFlow<String?>(null)
+    private val externalRoute = MutableStateFlow<PingLynxRoute?>(null)
+    private val pendingNewPlan = MutableStateFlow<PendingNewProjectPlan?>(null)
+    private var pendingExportProjectId: String? = null
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { refreshPreflight() }
+
+    private val safFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        settingsVm.persistSafTreeUri(contentResolver, uri)
+        mapperVm.updateSafTreeUri(uri.toString())
+        Toast.makeText(this, "Dossier SAF enregistré", Toast.LENGTH_SHORT).show()
+    }
+
+    private val floorplanPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        mapperVm.importFloorplan(uri)
+    }
+
+    private val newProjectPlanPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        pendingNewPlan.value = PendingNewProjectPlan(uri, esxProjectsVm.resolveDisplayName(uri))
+    }
+
+    private val importEsxLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        esxProjectsVm.importEsxUri(uri)
+    }
+
+    private val exportEsxLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.ekahau.esx")
+    ) { uri ->
+        val projectId = pendingExportProjectId
+        pendingExportProjectId = null
+        if (uri != null && projectId != null) {
+            esxProjectsVm.exportToSafUri(projectId, uri)
+        }
+    }
+
+    private val exportBackupJsonLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) settingsVm.exportBackupToUri(contentResolver, uri) }
+
+    private val importBackupJsonLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) settingsVm.importBackupFromUri(contentResolver, uri) }
+
+    private val exportCrashLogsLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri -> if (uri != null) settingsVm.exportCrashLogsToUri(contentResolver, uri) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        mapperVm.attachCameraLifecycle(this)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    settingsVm.state.collect { st ->
+                        if (st.settings.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+                launch {
+                    settingsVm.events.collect { ev ->
+                        if (ev is SettingsEvent.Toast) Toast.makeText(this@MainActivity, ev.message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                launch {
+                    analyzerVm.bleEngine.observe(analyzerVm.settingsRepo.settings).collect { snap ->
+                        analyzerVm.onBleSnapshot(snap)
+                    }
+                }
+            }
+        }
+
+        handleIncomingEsxIntent(intent)
+
+        setContent {
+            val statusState by statusVm.state.collectAsStateWithLifecycle()
+            val analyzerState by analyzerVm.state.collectAsStateWithLifecycle()
+            val discoveryState by discoveryVm.state.collectAsStateWithLifecycle()
+            val mapperState by mapperVm.state.collectAsStateWithLifecycle()
+            val esxProjectsState by esxProjectsVm.state.collectAsStateWithLifecycle()
+            val pendingPlan by pendingNewPlan.collectAsStateWithLifecycle()
+            val settingsState by settingsVm.state.collectAsStateWithLifecycle()
+            val preflightReport by preflightEngine.report.collectAsStateWithLifecycle()
+            val pfFeedback by preflightFeedback.collectAsStateWithLifecycle()
+            val extRoute by externalRoute.collectAsStateWithLifecycle()
+
+            PingLynxTheme(
+                themeMode = settingsState.settings.uiTheme,
+                heatmapPalette = settingsState.settings.heatmapPalette
+            ) {
+                PingLynxAppShell(
+                    statusState = statusState,
+                    analyzerState = analyzerState,
+                    discoveryState = discoveryState,
+                    mapperState = mapperState,
+                    esxProjectsState = esxProjectsState,
+                    pendingNewPlan = pendingPlan,
+                    settingsState = settingsState,
+                    preflightReport = preflightReport,
+                    preflightFeedback = pfFeedback,
+                    externalRoute = extRoute,
+                    onConsumeExternalRoute = { externalRoute.value = null },
+                    onRefreshStatus = statusVm::refreshNow,
+                    onSetDashboardMode = statusVm::setDashboardMode,
+                    onTogglePinQuickAction = statusVm::togglePinQuickAction,
+                    onMoveQuickAction = statusVm::moveQuickAction,
+                    onRefreshPreflight = ::refreshPreflight,
+                    onDisableThrottle = ::disableWifiThrottlingOneClick,
+                    onRequestPermissions = { perms -> permissionLauncher.launch(perms) },
+                    onLaunchIntent = ::safeStart,
+                    onAnalyzerTab = analyzerVm::selectTab,
+                    onAnalyzerToggleBand = analyzerVm::toggleBand,
+                    onAnalyzerSpectrumBand = analyzerVm::selectSpectrumBand,
+                    onAnalyzerCycleSort = analyzerVm::cycleSortMode,
+                    onDiscoveryCidr = discoveryVm::updateCidr,
+                    onDiscoverySearch = discoveryVm::updateSearch,
+                    onDiscoveryTag = discoveryVm::selectTag,
+                    onDiscoveryScan = { discoveryVm.startScan() },
+                    onDiscoveryStop = discoveryVm::stopScan,
+                    onDiscoverySelectHost = discoveryVm::selectHost,
+                    onDiscoveryPortScan = discoveryVm::runPortScan,
+                    onDiscoveryPing = discoveryVm::runPing,
+                    onDiscoveryTrace = discoveryVm::runTraceroute,
+                    onDiscoveryWol = discoveryVm::sendWol,
+                    onMapperStartOrResume = mapperVm::startOrResume,
+                    onMapperPause = mapperVm::pause,
+                    onMapperStop = mapperVm::stopSession,
+                    onMapperBackdrop = mapperVm::selectBackdrop,
+                    onMapperCaptureGps = mapperVm::captureCurrentGpsAnchor,
+                    onMapperAddManualGps = mapperVm::addGpsAnchor,
+                    onMapperClearGps = mapperVm::clearAnchors,
+                    onMapperImportPlan = { floorplanPicker.launch(arrayOf("image/*")) },
+                    onMapperScale = mapperVm::updateFloorplanScale,
+                    onMapperRefreshSessions = mapperVm::refreshSavedSessions,
+                    onMapperCompare = mapperVm::compareSessions,
+                    onMapperCompareMode = mapperVm::setCompareMode,
+                    onMapperCloseCompare = mapperVm::closeComparison,
+                    onMapperToggleFormat = mapperVm::toggleExportFormat,
+                    onMapperPickSaf = { safFolderLauncher.launch(null) },
+                    onMapperConfirmExport = { mapperVm.exportActiveSession(preflightReport) },
+                    onMapperShareExport = { mapperVm.createShareIntent()?.let(::safeStart) },
+                    onMapperConsumeToast = mapperVm::consumeToast,
+                    onEsxRefresh = esxProjectsVm::refresh,
+                    onEsxPickNewFloorplan = { newProjectPlanPicker.launch(arrayOf("image/*")) },
+                    onEsxConfirmCreateProject = { projName, floorName ->
+                        pendingNewPlan.value?.let { plan ->
+                            esxProjectsVm.createProject(plan.uri, plan.displayName, projName, floorName)
+                        }
+                        pendingNewPlan.value = null
+                    },
+                    onEsxDismissCreateProject = { pendingNewPlan.value = null },
+                    onEsxPickImport = { importEsxLauncher.launch(arrayOf("application/vnd.ekahau.esx", "application/zip", "application/octet-stream")) },
+                    onEsxOpenMapper = { projectId ->
+                        esxProjectsVm.openProjectForMapper(projectId) { opened ->
+                            mapperVm.importFloorplan(Uri.fromFile(opened.activeFloor.mapFile), opened.activeFloor.metersPerUnit ?: 0.05)
+                            externalRoute.value = PingLynxRoute.Mapper
+                        }
+                    },
+                    onEsxRequestExport = { projectId ->
+                        esxProjectsVm.requestExport(projectId) { suggestedName, id ->
+                            pendingExportProjectId = id
+                            exportEsxLauncher.launch(suggestedName)
+                        }
+                    },
+                    onEsxConfirmUncalibratedExport = {
+                        esxProjectsVm.confirmUncalibratedExport { suggestedName, id ->
+                            pendingExportProjectId = id
+                            exportEsxLauncher.launch(suggestedName)
+                        }
+                    },
+                    onEsxDismissExportPreflight = esxProjectsVm::dismissExportPreflight,
+                    onEsxRename = esxProjectsVm::renameProject,
+                    onEsxDelete = esxProjectsVm::deleteProject,
+                    onEsxDismissFeedback = esxProjectsVm::consumeFeedback,
+                    onSettingsSearch = settingsVm::setSearchQuery,
+                    onSettingsToggleSection = settingsVm::toggleSection,
+                    onSettingsApplyPreset = settingsVm::applyPreset,
+                    onSettingsUpdate = settingsVm::updateSettings,
+                    onSettingsResetSection = settingsVm::resetSection,
+                    onSettingsResetAll = settingsVm::resetAll,
+                    onSettingsExportBackup = { exportBackupJsonLauncher.launch("pinglynx_settings.json") },
+                    onSettingsImportBackup = { importBackupJsonLauncher.launch(arrayOf("application/json")) },
+                    onSettingsExportLogs = { exportCrashLogsLauncher.launch("pinglynx_diagnostics.txt") }
+                )
+            }
+        }
+        refreshPreflight()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingEsxIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPreflight()
+    }
+
+    private fun handleIncomingEsxIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        externalRoute.value = PingLynxRoute.EsxProjects
+        esxProjectsVm.importEsxUri(uri)
+    }
+
+    private fun refreshPreflight() {
+        lifecycleScope.launch { runCatching { preflightEngine.refresh() } }
+        settingsVm.refreshPreflight()
+    }
+
+    private fun disableWifiThrottlingOneClick() {
+        lifecycleScope.launch {
+            when (val res = preflightEngine.disableWifiThrottlingOneClick()) {
+                is ThrottleDisableResult.Disabled -> preflightFeedback.value = "Bridage désactivé (${res.via.name})"
+                is ThrottleDisableResult.ActionRequired -> {
+                    val cm = getSystemService(ClipboardManager::class.java)
+                    cm?.setPrimaryClip(ClipData.newPlainText("ADB PingLynx", res.adbGrantCommand))
+                    preflightFeedback.value = "Commande ADB copiée — ouvrez les Options développeur"
+                    safeStart(Intent(res.intentAction).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
+    }
+
+    private fun safeStart(intent: Intent) {
+        runCatching { startActivity(intent) }
+            .onFailure { Toast.makeText(this, "Impossible d'ouvrir l'écran demandé", Toast.LENGTH_SHORT).show() }
+    }
+}

@@ -1,0 +1,42 @@
+name: Feature Request
+description: Propose a new feature or improvement for PingLynx.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What field or diagnostic workflow problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired behavior and UX.
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - Status Dashboard
+        - RF Analyzer / Spectrum / Cellular / BLE
+        - LAN Discovery / Topology / Network Guard
+        - RF/AR Mapper & Heatmaps
+        - Smart Diagnose / PingLynx AI
+        - Pro Tools (SSH / SNMP / Vault / Transfer / iperf3)
+        - Exports (.esx / HTML / PDF / SAF)
+        - Settings / Permissions
+    validations:
+      required: true
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: PingLynx Principles Alignment
+      options:
+        - label: Works offline-first (no mandatory cloud backend).
+        - label: Zero Google Play Services (GMS) dependency.
+        - label: Uses MIT / Apache-2.0 / BSD licensing only (zero GPL/AGPL code copy).
