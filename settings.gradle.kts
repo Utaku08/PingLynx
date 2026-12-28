@@ -39,4 +39,5 @@ include(
     ":features:feature-settings",
     ":features:feature-dashboard",
     ":features:feature-speedtest",
+    ":features:feature-analyzer",
 )
