@@ -44,4 +44,5 @@ include(
     ":features:feature-projects-esx",
     ":features:feature-privacy-shield",
     ":features:feature-lan-discovery",
+    ":features:feature-sysadmin-tools",
 )
