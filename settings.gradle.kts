@@ -41,4 +41,5 @@ include(
     ":features:feature-speedtest",
     ":features:feature-analyzer",
     ":features:feature-net-diag",
+    ":features:feature-projects-esx",
 )
