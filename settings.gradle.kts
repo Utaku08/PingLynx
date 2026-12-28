@@ -43,4 +43,5 @@ include(
     ":features:feature-net-diag",
     ":features:feature-projects-esx",
     ":features:feature-privacy-shield",
+    ":features:feature-lan-discovery",
 )
