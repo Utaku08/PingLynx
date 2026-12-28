@@ -42,4 +42,5 @@ include(
     ":features:feature-analyzer",
     ":features:feature-net-diag",
     ":features:feature-projects-esx",
+    ":features:feature-privacy-shield",
 )
