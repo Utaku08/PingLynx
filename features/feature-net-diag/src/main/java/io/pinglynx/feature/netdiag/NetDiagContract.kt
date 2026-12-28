@@ -1,6 +1,14 @@
 package io.pinglynx.feature.netdiag
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.wiprober.core.engine.EngineState
+import com.example.wiprober.core.ui.SafeFeatureHost
 import com.example.wiprober.engine.network.DnsQueryResult
 import com.example.wiprober.engine.network.DnsRecordType
 import com.example.wiprober.engine.network.PingProgress
@@ -140,3 +148,191 @@ data class AutomationsUiState(
     val lastError: String? = null,
     val degradedState: EngineState.Degraded? = null
 )
+
+/** Safe feature route for Ping diagnostics. */
+@Composable
+fun PingRoute(
+    dependencies: NetDiagDependencies,
+    callbacks: NetDiagNavigationCallbacks = NetDiagNavigationCallbacks(),
+    initialHost: String = "",
+    modifier: Modifier = Modifier
+) {
+    val controller = remember(dependencies.ping, initialHost) {
+        PingController(
+            port = dependencies.ping,
+            settingsProvider = dependencies.settingsProvider,
+            initialHost = initialHost
+        )
+    }
+    DisposableEffect(controller) { onDispose { controller.close() } }
+    val state by controller.state.collectAsStateWithLifecycle()
+
+    SafeFeatureHost(
+        featureId = "feature-net-diag:ping",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = controller::start,
+        modifier = modifier
+    ) {
+        PingScreen(
+            state = state,
+            onHostChange = controller::setHost,
+            onCountChange = controller::setCount,
+            onStart = controller::start,
+            onStop = controller::stop,
+            onBack = {
+                controller.stop()
+                callbacks.onBack()
+            }
+        )
+    }
+}
+
+/** Safe feature route for Traceroute diagnostics. */
+@Composable
+fun TracerouteRoute(
+    dependencies: NetDiagDependencies,
+    callbacks: NetDiagNavigationCallbacks = NetDiagNavigationCallbacks(),
+    initialHost: String = "",
+    modifier: Modifier = Modifier
+) {
+    val controller = remember(dependencies.traceroute, initialHost) {
+        TracerouteController(
+            port = dependencies.traceroute,
+            settingsProvider = dependencies.settingsProvider,
+            initialHost = initialHost
+        )
+    }
+    DisposableEffect(controller) { onDispose { controller.close() } }
+    val state by controller.state.collectAsStateWithLifecycle()
+
+    SafeFeatureHost(
+        featureId = "feature-net-diag:traceroute",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = controller::start,
+        modifier = modifier
+    ) {
+        TracerouteScreen(
+            state = state,
+            onHostChange = controller::setHost,
+            onMaxHopsChange = controller::setMaxHops,
+            onStart = controller::start,
+            onStop = controller::stop,
+            onBack = {
+                controller.stop()
+                callbacks.onBack()
+            }
+        )
+    }
+}
+
+/** Safe feature route for DNS & RDAP diagnostics. */
+@Composable
+fun DnsRdapRoute(
+    dependencies: NetDiagDependencies,
+    callbacks: NetDiagNavigationCallbacks = NetDiagNavigationCallbacks(),
+    initialQuery: String = "",
+    defaultDns: String = "",
+    modifier: Modifier = Modifier
+) {
+    val controller = remember(dependencies.dnsRdap, initialQuery, defaultDns) {
+        DnsRdapController(
+            port = dependencies.dnsRdap,
+            settingsProvider = dependencies.settingsProvider,
+            initialQuery = initialQuery,
+            defaultDns = defaultDns
+        )
+    }
+    DisposableEffect(controller) { onDispose { controller.close() } }
+    val state by controller.state.collectAsStateWithLifecycle()
+
+    SafeFeatureHost(
+        featureId = "feature-net-diag:dns-rdap",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = controller::runQuery,
+        modifier = modifier
+    ) {
+        DnsRdapScreen(
+            state = state,
+            onQueryChange = controller::setQuery,
+            onModeChange = controller::setMode,
+            onRecordTypeChange = controller::setRecordType,
+            onForceTcpChange = controller::setForceTcp,
+            onAllowOnlineRdapChange = controller::setAllowOnlineRdap,
+            onRunQuery = controller::runQuery,
+            onBack = callbacks.onBack
+        )
+    }
+}
+
+/** Safe feature route for Sites Uptime Monitor & Data Usage summary. */
+@Composable
+fun SitesMonitorRoute(
+    dependencies: NetDiagDependencies,
+    callbacks: NetDiagNavigationCallbacks = NetDiagNavigationCallbacks(),
+    showDataUsageFirst: Boolean = false,
+    onSchedulePeriodic: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val controller = remember(dependencies.sitesMonitor, dependencies.dataUsage, showDataUsageFirst) {
+        SitesMonitorController(
+            sitesPort = dependencies.sitesMonitor,
+            dataUsagePort = dependencies.dataUsage,
+            settingsProvider = dependencies.settingsProvider,
+            showDataUsageFirst = showDataUsageFirst
+        )
+    }
+    DisposableEffect(controller) { onDispose { controller.close() } }
+    LaunchedEffect(controller) { controller.refreshUsage() }
+    val state by controller.state.collectAsStateWithLifecycle()
+
+    SafeFeatureHost(
+        featureId = "feature-net-diag:sites-monitor",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = controller::refreshUsage,
+        modifier = modifier
+    ) {
+        SitesMonitorScreen(
+            state = state,
+            onBack = callbacks.onBack,
+            onAddSite = controller::addSite,
+            onDeleteSite = controller::removeSite,
+            onProbeSite = controller::probeSite,
+            onProbeAll = controller::probeAll,
+            onSchedulePeriodic = onSchedulePeriodic,
+            onRefreshUsage = controller::refreshUsage,
+            onOpenUsageAccessSettings = callbacks.onOpenUsageAccessSettings
+        )
+    }
+}
+
+/** Safe feature route for WorkManager background Automations. */
+@Composable
+fun AutomationsRoute(
+    dependencies: NetDiagDependencies,
+    callbacks: NetDiagNavigationCallbacks = NetDiagNavigationCallbacks(),
+    onRunOnceNow: (AutomationTaskConfig) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val controller = remember(dependencies.automations) {
+        AutomationsController(port = dependencies.automations)
+    }
+    DisposableEffect(controller) { onDispose { controller.close() } }
+    val state by controller.state.collectAsStateWithLifecycle()
+    LaunchedEffect(controller, state.tasks) { controller.refreshLogs(limit = 20) }
+
+    SafeFeatureHost(
+        featureId = "feature-net-diag:automations",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = { controller.refreshLogs(limit = 20) },
+        modifier = modifier
+    ) {
+        AutomationsScreen(
+            state = state,
+            onBack = callbacks.onBack,
+            onUpsertTask = controller::upsertTask,
+            onToggleTask = controller::toggleTask,
+            onDeleteTask = controller::deleteTask,
+            onRunOnceNow = onRunOnceNow
+        )
+    }
+}
