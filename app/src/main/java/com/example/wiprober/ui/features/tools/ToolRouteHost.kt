@@ -20,7 +20,7 @@ import com.example.wiprober.engine.predictive.ApCatalog
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.RfBand
 import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
-import com.example.wiprober.ui.features.analyzer.AnalyzerUiState
+import io.pinglynx.feature.analyzer.AnalyzerUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
 import com.example.wiprober.ui.features.privacy.PrivacyShieldScreen
 import io.pinglynx.feature.speedtest.SpeedtestNavigationCallbacks

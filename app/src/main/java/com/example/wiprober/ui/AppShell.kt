@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.wiprober.WifiRadioModel
 import com.example.wiprober.data.db.AppDatabase
 import com.example.wiprober.engine.ai.*
@@ -41,13 +40,14 @@ import com.example.wiprober.engine.network.NetToolsEngine
 import com.example.wiprober.engine.integrations.UnifiApEnrichment
 import com.example.wiprober.engine.network.DiscoveredLanHost
 import com.example.wiprober.mapper.engine.*
-import com.example.wiprober.mapper.engine.radio.BleAvailability
+import io.pinglynx.feature.analyzer.AnalyzerNavigationCallbacks
+import io.pinglynx.feature.analyzer.AnalyzerRoute
+import io.pinglynx.feature.analyzer.AnalyzerTab
+import io.pinglynx.feature.analyzer.AnalyzerUiState
 import io.pinglynx.feature.settings.SettingsNavigationCallbacks
 import io.pinglynx.feature.settings.SettingsRoute
 import io.pinglynx.feature.settings.SettingsUiState
-import com.example.wiprober.ui.components.SpectrumChannelView
 import com.example.wiprober.ui.features.ai.*
-import com.example.wiprober.ui.features.analyzer.*
 import io.pinglynx.feature.dashboard.StatusDashboardRoute
 import io.pinglynx.feature.dashboard.StatusDashboardUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
@@ -117,6 +117,9 @@ fun PingLynxAppShell(
     onAnalyzerToggleBand: (RfBand) -> Unit,
     onAnalyzerSpectrumBand: (RfBand) -> Unit,
     onAnalyzerCycleSort: () -> Unit,
+    onAnalyzerRefresh: () -> Unit = {},
+    onAnalyzerToggleFloatingHud: () -> Unit = {},
+    onAnalyzerOpenOverlaySettings: () -> Unit = {},
     onDiscoveryCidr: (String) -> Unit,
     onDiscoverySearch: (String) -> Unit,
     onDiscoveryTag: (String?) -> Unit,
@@ -273,6 +276,8 @@ fun PingLynxAppShell(
                     analyzerState, discoveryState, unifiEnrichments,
                     statusState.snapshot?.activeLink?.ssid.orEmpty(),
                     onAnalyzerTab, onAnalyzerToggleBand, onAnalyzerSpectrumBand, onAnalyzerCycleSort,
+                    onAnalyzerRefresh, onAnalyzerToggleFloatingHud, onAnalyzerOpenOverlaySettings,
+                    onOpenAnalyzerSettings = { currentRoute = PingLynxRoute.Settings },
                     onDiscoveryCidr, onDiscoverySearch, onDiscoveryTag, onDiscoveryScan, onDiscoveryStop,
                     onDiscoverySelectHost, onDiscoveryPortScan, onDiscoveryPing, onDiscoveryTrace, onDiscoveryWol,
                     onOpenHostTool = { tool -> currentRoute = PingLynxRoute.Tool(tool) }
@@ -537,10 +542,22 @@ private fun ReseauCombinedTab(
     analyzerState: AnalyzerUiState, discoveryState: DiscoveryUiState, unifiEnrichments: Map<String, UnifiApEnrichment>,
     activeSsid: String,
     onAnalyzerTab: (AnalyzerTab) -> Unit, onToggleBand: (RfBand) -> Unit, onSpecBand: (RfBand) -> Unit, onSort: () -> Unit,
+    onAnalyzerRefresh: () -> Unit, onToggleFloatingHud: () -> Unit, onOpenOverlaySettings: () -> Unit,
+    onOpenAnalyzerSettings: () -> Unit,
     onCidr: (String) -> Unit, onSearch: (String) -> Unit, onTag: (String?) -> Unit, onScan: () -> Unit, onStop: () -> Unit,
     onSelectHost: (DiscoveredLanHost?) -> Unit, onPortScan: (String) -> Unit, onPing: (String) -> Unit, onTrace: (String) -> Unit, onWol: (DiscoveredLanHost) -> Unit,
     onOpenHostTool: (ToolRoute) -> Unit
 ) {
+    val unifiLabels = remember(unifiEnrichments) {
+        unifiEnrichments.mapValues { (_, u) ->
+            listOfNotNull(
+                u.apName.ifBlank { null },
+                u.uplinkPort?.let { "P$it" },
+                u.poeWatts?.let { String.format(Locale.US, "%.1fW", it) },
+                (u.vapClientCount ?: u.apTotalClients)?.let { "${it}c" }
+            ).joinToString(" · ")
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -551,7 +568,21 @@ private fun ReseauCombinedTab(
             }
         }
         when (subTab) {
-            ReseauSubTab.ANALYZER -> AnalyseurTab(analyzerState, unifiEnrichments, onAnalyzerTab, onToggleBand, onSpecBand, onSort)
+            ReseauSubTab.ANALYZER -> AnalyzerRoute(
+                state = analyzerState,
+                callbacks = AnalyzerNavigationCallbacks(
+                    onToggleFloatingHud = onToggleFloatingHud,
+                    onOpenOverlaySettings = onOpenOverlaySettings,
+                    onOpenSettings = onOpenAnalyzerSettings
+                ),
+                unifiLabels = unifiLabels,
+                onTabSelected = onAnalyzerTab,
+                onToggleBand = onToggleBand,
+                onSpectrumBandSelected = onSpecBand,
+                onCycleSort = onSort,
+                onRefresh = onAnalyzerRefresh,
+                modifier = Modifier.weight(1f)
+            )
             ReseauSubTab.DISCOVERY -> ReseauTab(discoveryState, onCidr, onSearch, onTag, onScan, onStop, onSelectHost, onPortScan, onPing, onTrace, onWol, onOpenHostTool)
             ReseauSubTab.TOPOLOGY -> Topology3DCanvas(
                 hosts = discoveryState.hosts,
@@ -569,53 +600,6 @@ private fun ReseauCombinedTab(
                     onSubTab(ReseauSubTab.DISCOVERY)
                 }
             )
-        }
-    }
-}
-
-@Composable
-private fun AnalyseurTab(state: AnalyzerUiState, unifiEnrichments: Map<String, UnifiApEnrichment>, onTab: (AnalyzerTab) -> Unit, onToggleBand: (RfBand) -> Unit, onSpecBand: (RfBand) -> Unit, onSort: () -> Unit) {
-    val cs = MaterialTheme.colorScheme; val ext = PingLynxThemeTokens.colors
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AnalyzerTab.entries.forEach { t -> FilterChip(state.activeTab == t, { onTab(t) }, { Text(t.label) }) }
-        }
-        if (state.activeTab == AnalyzerTab.WIFI || state.activeTab == AnalyzerTab.SPECTRUM) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(RfBand.GHZ_2_4 to "2.4G", RfBand.GHZ_5 to "5G", RfBand.GHZ_6 to "6G").forEach { (b, lbl) ->
-                    val sel = if (state.activeTab == AnalyzerTab.SPECTRUM) state.spectrumBand == b else b in state.selectedBands
-                    FilterChip(sel, { if (state.activeTab == AnalyzerTab.SPECTRUM) onSpecBand(b) else onToggleBand(b) }, { Text(lbl, style = MaterialTheme.typography.labelSmall) })
-                }
-                Spacer(Modifier.weight(1f))
-                if (state.activeTab == AnalyzerTab.WIFI) TextButton(onSort) { Text(state.sortMode.label, style = MaterialTheme.typography.labelSmall) }
-            }
-        }
-        when (state.activeTab) {
-            AnalyzerTab.SPECTRUM -> {
-                state.recommendation?.let { Text("Meilleur canal: ${it.recommendedChannel} (congestion ${it.congestionScore}/100)", style = MaterialTheme.typography.labelMedium, color = ext.statusOk, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
-                AndroidView(factory = { SpectrumChannelView(it) }, update = { it.submit(state.spectrumBand, state.wifiSnapshot?.overlapCurves.orEmpty()) }, modifier = Modifier.fillMaxWidth().height(260.dp).padding(10.dp))
-            }
-            AnalyzerTab.WIFI -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (state.sortedAps.isEmpty()) item { Text("Aucun AP détecté.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(12.dp)) }
-                items(state.sortedAps, key = { it.bssid }) { ap -> InfoCard {
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                        Text(ap.ssid.ifBlank { "<caché>" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("${ap.rssiDbm} dBm", style = MonoNumericStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = RfColorRamp.dbmToColor(ap.rssiDbm.toDouble(), ext.heatmapPalette))
-                    }
-                    Text("${ap.bssid} · ch ${ap.channel ?: "-"} · ${ap.channelWidthMhz}MHz · ${ap.vendor ?: ap.security}", style = MonoNumericStyle.copy(fontSize = 10.sp), color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    WifiRadioModel.normalizeBssid(ap.bssid)?.let { unifiEnrichments[it] }?.let { UnifiEnrichmentChip(it, compact = false) }
-                } }
-            }
-            AnalyzerTab.CELLULAR -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val cells = state.cellularSnapshot?.let { it.servingCells + it.neighborCells }.orEmpty()
-                if (cells.isEmpty()) item { Text("Cellulaire: ${state.cellularSnapshot?.availability?.name ?: "indisponible"}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(12.dp)) }
-                items(cells) { c -> InfoCard { Text("${c.tech.name}${if (c.isServing) " · SERVING" else ""} · ${c.operator} · ${c.primarySignalDbm ?: "--"} dBm · PCI ${c.pci ?: "-"}", style = MonoNumericStyle.copy(fontSize = 11.sp)) } }
-            }
-            AnalyzerTab.BLE -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val devs = state.bleSnapshot?.devices.orEmpty()
-                if (devs.isEmpty()) item { Text("BLE: ${state.bleSnapshot?.availability?.name ?: BleAvailability.DISABLED_BY_SETTINGS.name}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(12.dp)) }
-                items(devs, key = { it.macAddress }) { d -> InfoCard { Text("${d.name ?: d.vendor ?: d.macAddress} · ${d.rssiDbm} dBm · ~%.1fm".format(Locale.US, d.estimatedDistanceMeters), style = MonoNumericStyle.copy(fontSize = 11.sp)) } }
-            }
         }
     }
 }

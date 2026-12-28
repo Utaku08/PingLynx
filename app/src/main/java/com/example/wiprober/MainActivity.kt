@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -18,6 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.wiprober.core.diagnostics.CrashAndLogManager
+import com.example.wiprober.core.engine.RemediationAction
+import com.example.wiprober.core.system.SafeIntentLauncher
 import com.example.wiprober.engine.ai.AndroidKeystoreAiApiKeyStore
 import com.example.wiprober.mapper.engine.MapperSettingsRepository
 import com.example.wiprober.mapper.engine.SystemPreflightEngine
@@ -29,7 +32,9 @@ import io.pinglynx.feature.settings.SettingsViewModel
 import java.io.File
 import com.example.wiprober.ui.PingLynxAppShell
 import com.example.wiprober.ui.PingLynxRoute
-import com.example.wiprober.ui.features.analyzer.AnalyzerViewModel
+import com.example.wiprober.ui.analyzer.AnalyzerAppAdapters
+import com.example.wiprober.ui.overlay.FloatingRfHudService
+import io.pinglynx.feature.analyzer.AnalyzerViewModel
 import io.pinglynx.feature.dashboard.DashboardViewModel
 import com.example.wiprober.ui.features.discovery.DiscoveryViewModel
 import com.example.wiprober.ui.features.mapper.MapperCallbacks
@@ -47,7 +52,9 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val statusVm: DashboardViewModel by viewModels { DashboardViewModel.Factory(this) }
-    private val analyzerVm: AnalyzerViewModel by viewModels { AnalyzerViewModel.Factory(this) }
+    private val analyzerVm: AnalyzerViewModel by viewModels {
+        AnalyzerViewModel.factory(AnalyzerAppAdapters.createDependencies(applicationContext))
+    }
     private val discoveryVm: DiscoveryViewModel by viewModels { DiscoveryViewModel.Factory(this) }
     private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
     private val esxProjectsVm: EsxProjectsViewModel by viewModels { EsxProjectsViewModel.Factory(this) }
@@ -67,6 +74,8 @@ class MainActivity : ComponentActivity() {
     private val preflightFeedback = MutableStateFlow<String?>(null)
     private val externalRoute = MutableStateFlow<PingLynxRoute?>(null)
     private val pendingNewPlan = MutableStateFlow<PendingNewProjectPlan?>(null)
+    private val overlayPermissionGranted = MutableStateFlow(true)
+    private val floatingHudRunning = MutableStateFlow(false)
     private var pendingExportProjectId: String? = null
 
     private val permissionLauncher = registerForActivityResult(
@@ -161,6 +170,12 @@ class MainActivity : ComponentActivity() {
             val preflightReport by preflightEngine.report.collectAsStateWithLifecycle()
             val pfFeedback by preflightFeedback.collectAsStateWithLifecycle()
             val extRoute by externalRoute.collectAsStateWithLifecycle()
+            val overlayGranted by overlayPermissionGranted.collectAsStateWithLifecycle()
+            val hudRunning by floatingHudRunning.collectAsStateWithLifecycle()
+            val mergedAnalyzerState = analyzerState.copy(
+                overlayPermissionGranted = overlayGranted,
+                floatingHudRunning = hudRunning
+            )
 
             PingLynxTheme(
                 themeMode = settingsState.settings.uiTheme,
@@ -168,7 +183,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 PingLynxAppShell(
                     statusState = statusState,
-                    analyzerState = analyzerState,
+                    analyzerState = mergedAnalyzerState,
                     discoveryState = discoveryState,
                     mapperState = mapperState,
                     esxProjectsState = esxProjectsState,
@@ -190,6 +205,9 @@ class MainActivity : ComponentActivity() {
                     onAnalyzerToggleBand = analyzerVm::toggleBand,
                     onAnalyzerSpectrumBand = analyzerVm::selectSpectrumBand,
                     onAnalyzerCycleSort = analyzerVm::cycleSortMode,
+                    onAnalyzerRefresh = analyzerVm::refresh,
+                    onAnalyzerToggleFloatingHud = ::toggleFloatingHud,
+                    onAnalyzerOpenOverlaySettings = { SafeIntentLauncher.launchRemediation(this@MainActivity, RemediationAction.OpenOverlaySettings) },
                     onDiscoveryCidr = discoveryVm::updateCidr,
                     onDiscoverySearch = discoveryVm::updateSearch,
                     onDiscoveryTag = discoveryVm::selectTag,
@@ -315,7 +333,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshOverlayState()
         refreshPreflight()
+    }
+
+    private fun refreshOverlayState() {
+        overlayPermissionGranted.value = Settings.canDrawOverlays(this)
+        floatingHudRunning.value = FloatingRfHudService.isRunning
+    }
+
+    private fun toggleFloatingHud() {
+        if (FloatingRfHudService.isRunning) {
+            FloatingRfHudService.stop(this)
+            floatingHudRunning.value = false
+        } else {
+            val started = FloatingRfHudService.start(this)
+            floatingHudRunning.value = started
+            if (!started) SafeIntentLauncher.launchRemediation(this, RemediationAction.OpenOverlaySettings)
+        }
     }
 
     private fun handleIncomingEsxIntent(intent: Intent?) {

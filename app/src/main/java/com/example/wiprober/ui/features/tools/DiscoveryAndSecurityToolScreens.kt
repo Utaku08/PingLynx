@@ -28,9 +28,9 @@ import com.example.wiprober.mapper.engine.LanDiscoveryProtocol
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.RfBand
 import com.example.wiprober.mapper.engine.radio.ScannedAp
-import com.example.wiprober.ui.features.analyzer.AnalyzerSecurityBridge
-import com.example.wiprober.ui.features.analyzer.ChannelStarBadgesRow
-import com.example.wiprober.ui.features.analyzer.SecurityAuditCard
+import com.example.wiprober.ui.analyzer.AnalyzerAppAdapters
+import io.pinglynx.feature.analyzer.AnalyzerSecurityAuditCard
+import io.pinglynx.feature.analyzer.ChannelStarBadgesRow
 import com.example.wiprober.ui.theme.MonoNumericStyle
 import com.example.wiprober.ui.theme.PingLynxThemeTokens
 import kotlinx.coroutines.Dispatchers
@@ -285,8 +285,8 @@ fun RfSecurityAuditToolScreen(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    val auditReport = remember(aps) { AnalyzerSecurityBridge.auditScannedAps(aps) }
-    val bandReport = remember(aps, spectrumBand) { AnalyzerSecurityBridge.rateSpectrumBand(spectrumBand, aps) }
+    val auditSummary = remember(aps) { AnalyzerAppAdapters.auditToSummary(aps) }
+    val bandReport = remember(aps, spectrumBand) { AnalyzerAppAdapters.rateSpectrumBand(spectrumBand, aps) }
 
     Column(modifier.fillMaxSize().background(cs.background)) {
         ToolTopBar("Audit Sécurité RF", onBack = onBack)
@@ -302,7 +302,7 @@ fun RfSecurityAuditToolScreen(
                 }
             }
             item { ChannelStarBadgesRow(bandReport) }
-            item { SecurityAuditCard(auditReport) }
+            item { AnalyzerSecurityAuditCard(auditSummary) }
         }
     }
 }

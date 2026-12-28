@@ -11,7 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.wiprober.mapper.engine.PreflightReport
-import com.example.wiprober.ui.features.analyzer.AnalyzerUiState
+import io.pinglynx.feature.analyzer.AnalyzerUiState
 import io.pinglynx.feature.dashboard.StatusDashboardUiState
 import com.example.wiprober.ui.theme.PingLynxThemeTokens
 import java.util.Locale
