@@ -50,9 +50,13 @@ import io.pinglynx.feature.settings.SettingsUiState
 import com.example.wiprober.ui.features.ai.*
 import io.pinglynx.feature.dashboard.StatusDashboardRoute
 import io.pinglynx.feature.dashboard.StatusDashboardUiState
-import com.example.wiprober.ui.features.discovery.DiscoveryUiState
-import com.example.wiprober.ui.features.discovery.Topology3DCanvas
-import com.example.wiprober.ui.features.guard.NetworkGuardScreen
+import com.example.wiprober.ui.discovery.DiscoveryAppAdapters
+import io.pinglynx.feature.discovery.DiscoveryNavigationCallbacks
+import io.pinglynx.feature.discovery.DiscoveryUiState
+import io.pinglynx.feature.discovery.DiscoveryViewModel
+import io.pinglynx.feature.discovery.LanDiscoveryRoute
+import io.pinglynx.feature.discovery.NetworkGuardRoute
+import io.pinglynx.feature.discovery.TopologyRoute
 import com.example.wiprober.ui.privacy.PrivacyAppAdapters
 import io.pinglynx.feature.privacy.PrivacyNavigationCallbacks
 import io.pinglynx.feature.privacy.PrivacyRoute
@@ -98,7 +102,7 @@ enum class AppTab(val label: String, val icon: ImageVector, val route: PingLynxR
 fun PingLynxAppShell(
     statusState: StatusDashboardUiState,
     analyzerState: AnalyzerUiState,
-    discoveryState: DiscoveryUiState,
+    discoveryVm: DiscoveryViewModel,
     mapperState: MapperUiState,
     esxProjectsState: ProjectsUiState,
     settingsState: SettingsUiState,
@@ -121,16 +125,6 @@ fun PingLynxAppShell(
     onAnalyzerRefresh: () -> Unit = {},
     onAnalyzerToggleFloatingHud: () -> Unit = {},
     onAnalyzerOpenOverlaySettings: () -> Unit = {},
-    onDiscoveryCidr: (String) -> Unit,
-    onDiscoverySearch: (String) -> Unit,
-    onDiscoveryTag: (String?) -> Unit,
-    onDiscoveryScan: () -> Unit,
-    onDiscoveryStop: () -> Unit,
-    onDiscoverySelectHost: (DiscoveredLanHost?) -> Unit,
-    onDiscoveryPortScan: (String) -> Unit,
-    onDiscoveryPing: (String) -> Unit,
-    onDiscoveryTrace: (String) -> Unit,
-    onDiscoveryWol: (DiscoveredLanHost) -> Unit,
     mapperCallbacks: MapperCallbacks,
     mapperErrorFlow: kotlinx.coroutines.flow.Flow<Throwable>? = null,
     mapperApCatalogProfiles: List<com.example.wiprober.engine.predictive.ApProfile> = emptyList(),
@@ -162,6 +156,7 @@ fun PingLynxAppShell(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val discoveryState by discoveryVm.state.collectAsStateWithLifecycle()
     val latestStatus by rememberUpdatedState(statusState)
     val netTools = remember { NetToolsEngine() }
     val aiKeyStore = remember(context) { AndroidKeystoreAiApiKeyStore(context) }
@@ -263,7 +258,7 @@ fun PingLynxAppShell(
                                 lastTab = AppTab.RESEAU
                                 reseauSubTab = ReseauSubTab.DISCOVERY
                                 currentRoute = PingLynxRoute.Reseau
-                                if (!discoveryState.isScanning) onDiscoveryScan()
+                                if (!discoveryState.isScanning) discoveryVm.startScan(discoveryState.cidr)
                             }
                             QuickActionId.SPEEDTEST -> showSpeedtest = true
                             QuickActionId.PRIVACY_SHIELD -> currentRoute = PingLynxRoute.PrivacyShield
@@ -275,14 +270,12 @@ fun PingLynxAppShell(
                 )
                 PingLynxRoute.Reseau -> ReseauCombinedTab(
                     reseauSubTab, { reseauSubTab = it },
-                    analyzerState, discoveryState, unifiEnrichments,
-                    statusState.snapshot?.activeLink?.ssid.orEmpty(),
+                    analyzerState, discoveryVm, unifiEnrichments,
                     onAnalyzerTab, onAnalyzerToggleBand, onAnalyzerSpectrumBand, onAnalyzerCycleSort,
                     onAnalyzerRefresh, onAnalyzerToggleFloatingHud, onAnalyzerOpenOverlaySettings,
                     onOpenAnalyzerSettings = { currentRoute = PingLynxRoute.Settings },
-                    onDiscoveryCidr, onDiscoverySearch, onDiscoveryTag, onDiscoveryScan, onDiscoveryStop,
-                    onDiscoverySelectHost, onDiscoveryPortScan, onDiscoveryPing, onDiscoveryTrace, onDiscoveryWol,
-                    onOpenHostTool = { tool -> currentRoute = PingLynxRoute.Tool(tool) }
+                    onOpenHostTool = { tool -> currentRoute = PingLynxRoute.Tool(tool) },
+                    onRequestPermissions = onRequestPermissions
                 )
                 PingLynxRoute.Mapper -> Box(Modifier.fillMaxSize()) {
                     val resolvedMapperCallbacks = mapperCallbacks.copy(
@@ -569,15 +562,24 @@ private enum class ReseauSubTab(val label: String) {
 @Composable
 private fun ReseauCombinedTab(
     subTab: ReseauSubTab, onSubTab: (ReseauSubTab) -> Unit,
-    analyzerState: AnalyzerUiState, discoveryState: DiscoveryUiState, unifiEnrichments: Map<String, UnifiApEnrichment>,
-    activeSsid: String,
+    analyzerState: AnalyzerUiState, discoveryVm: DiscoveryViewModel, unifiEnrichments: Map<String, UnifiApEnrichment>,
     onAnalyzerTab: (AnalyzerTab) -> Unit, onToggleBand: (RfBand) -> Unit, onSpecBand: (RfBand) -> Unit, onSort: () -> Unit,
     onAnalyzerRefresh: () -> Unit, onToggleFloatingHud: () -> Unit, onOpenOverlaySettings: () -> Unit,
     onOpenAnalyzerSettings: () -> Unit,
-    onCidr: (String) -> Unit, onSearch: (String) -> Unit, onTag: (String?) -> Unit, onScan: () -> Unit, onStop: () -> Unit,
-    onSelectHost: (DiscoveredLanHost?) -> Unit, onPortScan: (String) -> Unit, onPing: (String) -> Unit, onTrace: (String) -> Unit, onWol: (DiscoveredLanHost) -> Unit,
-    onOpenHostTool: (ToolRoute) -> Unit
+    onOpenHostTool: (ToolRoute) -> Unit,
+    onRequestPermissions: (Array<String>) -> Unit
 ) {
+    val context = LocalContext.current
+    val discoveryNav = remember(onOpenHostTool, onSubTab) {
+        DiscoveryNavigationCallbacks(
+            onOpenPing = { ip -> onOpenHostTool(ToolRoute.Ping(ip)) },
+            onOpenTraceroute = { ip -> onOpenHostTool(ToolRoute.Traceroute(ip)) },
+            onBack = { onSubTab(ReseauSubTab.DISCOVERY) }
+        )
+    }
+    val onRemediation: (RemediationAction) -> Unit = remember(context, onRequestPermissions) {
+        { action -> DiscoveryAppAdapters.handleRemediation(context, action, onRequestPermissions) }
+    }
     val unifiLabels = remember(unifiEnrichments) {
         unifiEnrichments.mapValues { (_, u) ->
             listOfNotNull(
@@ -613,72 +615,39 @@ private fun ReseauCombinedTab(
                 onRefresh = onAnalyzerRefresh,
                 modifier = Modifier.weight(1f)
             )
-            ReseauSubTab.DISCOVERY -> ReseauTab(discoveryState, onCidr, onSearch, onTag, onScan, onStop, onSelectHost, onPortScan, onPing, onTrace, onWol, onOpenHostTool)
-            ReseauSubTab.TOPOLOGY -> Topology3DCanvas(
-                hosts = discoveryState.hosts,
+            ReseauSubTab.DISCOVERY -> LanDiscoveryRoute(
+                viewModel = discoveryVm,
+                navigation = discoveryNav,
+                onOpenPortScanner = { ip -> onOpenHostTool(ToolRoute.PortScanner(ip)) },
+                onOpenWol = { mac -> onOpenHostTool(ToolRoute.Wol(mac)) },
+                onOpenSsh = { ip -> onOpenHostTool(ToolRoute.SshTerminal(ip)) },
+                onOpenSnmp = { ip -> onOpenHostTool(ToolRoute.SnmpMib(ip)) },
+                onOpenMacOui = { mac -> onOpenHostTool(ToolRoute.MacOui(mac)) },
+                onRemediation = onRemediation,
+                modifier = Modifier.weight(1f)
+            )
+            ReseauSubTab.TOPOLOGY -> TopologyRoute(
+                viewModel = discoveryVm,
+                navigation = discoveryNav,
                 onSelectHost = { host ->
-                    onSelectHost(host)
+                    discoveryVm.selectHost(host)
                     onSubTab(ReseauSubTab.DISCOVERY)
-                }
+                },
+                onRemediation = onRemediation,
+                modifier = Modifier.weight(1f)
             )
-            ReseauSubTab.GUARD -> NetworkGuardScreen(
-                activeSsid = activeSsid,
-                activeCidr = discoveryState.cidr,
+            ReseauSubTab.GUARD -> NetworkGuardRoute(
+                viewModel = discoveryVm,
+                navigation = discoveryNav,
                 onInspectIp = { ip ->
-                    val match = discoveryState.hosts.firstOrNull { it.ip == ip }
-                    if (match != null) onSelectHost(match) else onSearch(ip)
+                    val match = discoveryVm.state.value.hosts.firstOrNull { it.ip == ip }
+                    if (match != null) discoveryVm.selectHost(match) else discoveryVm.updateSearch(ip)
                     onSubTab(ReseauSubTab.DISCOVERY)
-                }
+                },
+                onRemediation = onRemediation,
+                modifier = Modifier.weight(1f)
             )
         }
-    }
-}
-
-@Composable
-private fun ReseauTab(
-    state: DiscoveryUiState, onCidr: (String) -> Unit, onSearch: (String) -> Unit, onTag: (String?) -> Unit,
-    onScan: () -> Unit, onStop: () -> Unit, onSelectHost: (DiscoveredLanHost?) -> Unit,
-    onPortScan: (String) -> Unit, onPing: (String) -> Unit, onTrace: (String) -> Unit, onWol: (DiscoveredLanHost) -> Unit,
-    onOpenHostTool: (ToolRoute) -> Unit
-) {
-    val cs = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(state.cidr, onCidr, label = { Text("CIDR") }, singleLine = true, modifier = Modifier.weight(1f))
-            Button(if (state.isScanning) onStop else onScan, Modifier.height(52.dp)) { Text(if (state.isScanning) "Stop" else "Scan") }
-        }
-        if (state.isScanning && state.totalCount > 0) LinearProgressIndicator({ state.scannedCount.toFloat() / state.totalCount.coerceAtLeast(1) }, Modifier.fillMaxWidth())
-        OutlinedTextField(state.searchQuery, onSearch, placeholder = { Text("Rechercher IP, nom, vendeur…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("ssh" to "SSH", "http" to "HTTP", "smb" to "SMB", "ubnt" to "UBNT", "printer" to "Printer").forEach { (k, lbl) ->
-                FilterChip(state.selectedTag == k, { onTag(k) }, { Text(lbl, style = MaterialTheme.typography.labelSmall) })
-            }
-        }
-        state.error?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodySmall) }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(state.filteredHosts, key = { it.ip }) { h -> InfoCard(onClick = { onSelectHost(h) }) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    Text(h.ip, style = MonoNumericStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold))
-                    Text(h.vendor.ifBlank { h.mac.orEmpty() }, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (h.hostname.isNotBlank() || h.openPorts.isNotEmpty()) Text("${h.hostname} ${if (h.openPorts.isNotEmpty()) "· :${h.openPorts.sorted().joinToString(",")}" else ""}", style = MonoNumericStyle.copy(fontSize = 10.sp), color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } }
-        }
-    }
-    state.selectedHost?.let { host ->
-        AlertDialog(onDismissRequest = { onSelectHost(null) }, title = { Text(host.ip) }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${host.hostname.ifBlank { "Hôte" }} · ${host.vendor.ifBlank { "-" }} · ${host.mac ?: "MAC -"}", style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AssistChip({ onPortScan(host.ip) }, { Text("Ports") }); AssistChip({ onPing(host.ip) }, { Text("Ping") })
-                    AssistChip({ onTrace(host.ip) }, { Text("Trace") }); AssistChip({ onWol(host) }, { Text("WOL") })
-                    AssistChip({ onSelectHost(null); onOpenHostTool(ToolRoute.SshTerminal(host.ip)) }, { Text("SSH") })
-                    AssistChip({ onSelectHost(null); onOpenHostTool(ToolRoute.SnmpMib(host.ip)) }, { Text("SNMP") })
-                }
-                if (state.toolTitle.isNotBlank()) Text(state.toolTitle, style = MaterialTheme.typography.labelMedium, color = cs.primary)
-                if (state.toolLines.isNotEmpty()) Text(state.toolLines.joinToString("\n"), style = MonoNumericStyle.copy(fontSize = 10.sp), modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()))
-            }
-        }, confirmButton = { TextButton({ onSelectHost(null) }) { Text("Fermer") } })
     }
 }
 

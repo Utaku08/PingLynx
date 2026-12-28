@@ -29,8 +29,17 @@ import com.example.wiprober.engine.predictive.ApCatalog
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.RfBand
 import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
+import com.example.wiprober.ui.discovery.DiscoveryAppAdapters
 import io.pinglynx.feature.analyzer.AnalyzerUiState
-import com.example.wiprober.ui.features.discovery.DiscoveryUiState
+import io.pinglynx.feature.discovery.DiscoveryNavigationCallbacks
+import io.pinglynx.feature.discovery.DiscoveryToolsViewModel
+import io.pinglynx.feature.discovery.DiscoveryUiState
+import io.pinglynx.feature.discovery.IpGeoRoute
+import io.pinglynx.feature.discovery.MacOuiRoute
+import io.pinglynx.feature.discovery.NetbiosLlmnrRoute
+import io.pinglynx.feature.discovery.PortScannerRoute
+import io.pinglynx.feature.discovery.UpnpMdnsRoute
+import io.pinglynx.feature.discovery.WolRoute
 import com.example.wiprober.ui.netdiag.NetDiagAppAdapters
 import io.pinglynx.feature.netdiag.AutomationsRoute
 import io.pinglynx.feature.netdiag.DnsRdapRoute
@@ -85,25 +94,42 @@ fun ToolRouteHost(
         )
     }
     val apCatalog = remember { ApCatalog() }
+    val discoveryDeps = remember(context) {
+        DiscoveryAppAdapters.createDependencies(context) { latestSettings }
+    }
+    val discoveryToolsVm: DiscoveryToolsViewModel = viewModel(
+        key = "discovery_tools",
+        factory = DiscoveryToolsViewModel.factory(discoveryDeps)
+    )
+    val discoveryNav = remember(onBack) { DiscoveryNavigationCallbacks(onBack = onBack) }
+    val onDiscoveryRemediation = remember(context) {
+        { action: com.example.wiprober.core.engine.RemediationAction ->
+            DiscoveryAppAdapters.handleRemediation(context, action)
+        }
+    }
+    DisposableEffect(discoveryToolsVm) {
+        onDispose { discoveryToolsVm.stopAll() }
+    }
 
     when (route) {
-        is ToolRoute.PortScanner -> PortScannerToolScreen(
-            initialHost = route.initialHost.ifBlank { defaultGateway },
-            settings = settings,
-            onBack = onBack,
+        is ToolRoute.PortScanner -> PortScannerRoute(
+            viewModel = discoveryToolsVm,
+            initialIp = route.initialHost.ifBlank { defaultGateway },
+            navigation = discoveryNav,
+            onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
-        ToolRoute.UpnpMdns -> UpnpMdnsToolScreen(
-            defaultCidr = discoveryState.cidr,
-            settings = settings,
-            onBack = onBack,
+        ToolRoute.UpnpMdns -> UpnpMdnsRoute(
+            viewModel = discoveryToolsVm,
+            navigation = discoveryNav,
+            onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
-        ToolRoute.NetbiosLlmnr -> NetbiosLlmnrToolScreen(
+        ToolRoute.NetbiosLlmnr -> NetbiosLlmnrRoute(
+            viewModel = discoveryToolsVm,
             defaultCidr = discoveryState.cidr,
-            defaultTargetIp = defaultGateway,
-            settings = settings,
-            onBack = onBack,
+            navigation = discoveryNav,
+            onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
         is ToolRoute.SnmpMib -> SnmpMibScreen(
@@ -111,14 +137,18 @@ fun ToolRouteHost(
             onBack = onBack,
             modifier = modifier
         )
-        is ToolRoute.IpGeo -> IpGeoToolScreen(
+        is ToolRoute.IpGeo -> IpGeoRoute(
+            viewModel = discoveryToolsVm,
             initialQuery = route.initialQuery,
-            onBack = onBack,
+            navigation = discoveryNav,
+            onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
-        is ToolRoute.MacOui -> MacOuiToolScreen(
+        is ToolRoute.MacOui -> MacOuiRoute(
+            viewModel = discoveryToolsVm,
             initialMac = route.initialMac.ifBlank { activeBssid },
-            onBack = onBack,
+            navigation = discoveryNav,
+            onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
         ToolRoute.SmartDiagnose -> {
@@ -214,11 +244,12 @@ fun ToolRouteHost(
             onBack = onBack,
             modifier = modifier
         )
-        is ToolRoute.Wol -> WolToolScreen(
-            initialMac = route.initialMac,
-            defaultBroadcast = defaultBroadcast,
+        is ToolRoute.Wol -> WolRoute(
+            viewModel = discoveryToolsVm,
             knownHosts = discoveryState.hosts,
-            onBack = onBack,
+            initialMac = route.initialMac,
+            navigation = discoveryNav,
+            onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
         ToolRoute.WifiTransfer -> WifiFileTransferScreen(

@@ -142,6 +142,7 @@ dependencies {
     implementation(project(":features:feature-net-diag"))
     implementation(project(":features:feature-projects-esx"))
     implementation(project(":features:feature-privacy-shield"))
+    implementation(project(":features:feature-lan-discovery"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

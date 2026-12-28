@@ -36,7 +36,8 @@ import com.example.wiprober.ui.analyzer.AnalyzerAppAdapters
 import com.example.wiprober.ui.overlay.FloatingRfHudService
 import io.pinglynx.feature.analyzer.AnalyzerViewModel
 import io.pinglynx.feature.dashboard.DashboardViewModel
-import com.example.wiprober.ui.features.discovery.DiscoveryViewModel
+import com.example.wiprober.ui.discovery.DiscoveryAppAdapters
+import io.pinglynx.feature.discovery.DiscoveryViewModel
 import com.example.wiprober.core.result.AppResult
 import com.example.wiprober.ui.features.mapper.MapperCallbacks
 import com.example.wiprober.ui.features.mapper.MapperViewModel
@@ -57,7 +58,11 @@ class MainActivity : ComponentActivity() {
     private val analyzerVm: AnalyzerViewModel by viewModels {
         AnalyzerViewModel.factory(AnalyzerAppAdapters.createDependencies(applicationContext))
     }
-    private val discoveryVm: DiscoveryViewModel by viewModels { DiscoveryViewModel.Factory(this) }
+    private val discoveryVm: DiscoveryViewModel by viewModels {
+        DiscoveryViewModel.factory(
+            DiscoveryAppAdapters.createDependencies(applicationContext) { settingsVm.state.value.settings }
+        )
+    }
     private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
     private val esxProjectsVm: ProjectsViewModel by viewModels {
         ProjectsViewModel.factory(ProjectsAppAdapters.createDependencies(applicationContext))
@@ -180,7 +185,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val statusState by statusVm.state.collectAsStateWithLifecycle()
             val analyzerState by analyzerVm.state.collectAsStateWithLifecycle()
-            val discoveryState by discoveryVm.state.collectAsStateWithLifecycle()
             val mapperState by mapperVm.state.collectAsStateWithLifecycle()
             val mapperApProfiles by mapperVm.apCatalogProfiles.collectAsStateWithLifecycle()
             val esxProjectsState by esxProjectsVm.state.collectAsStateWithLifecycle()
@@ -202,7 +206,7 @@ class MainActivity : ComponentActivity() {
                 PingLynxAppShell(
                     statusState = statusState,
                     analyzerState = mergedAnalyzerState,
-                    discoveryState = discoveryState,
+                    discoveryVm = discoveryVm,
                     mapperState = mapperState,
                     esxProjectsState = esxProjectsState,
                     settingsState = settingsState,
@@ -225,16 +229,6 @@ class MainActivity : ComponentActivity() {
                     onAnalyzerRefresh = analyzerVm::refresh,
                     onAnalyzerToggleFloatingHud = ::toggleFloatingHud,
                     onAnalyzerOpenOverlaySettings = { SafeIntentLauncher.launchRemediation(this@MainActivity, RemediationAction.OpenOverlaySettings) },
-                    onDiscoveryCidr = discoveryVm::updateCidr,
-                    onDiscoverySearch = discoveryVm::updateSearch,
-                    onDiscoveryTag = discoveryVm::selectTag,
-                    onDiscoveryScan = { discoveryVm.startScan() },
-                    onDiscoveryStop = discoveryVm::stopScan,
-                    onDiscoverySelectHost = discoveryVm::selectHost,
-                    onDiscoveryPortScan = discoveryVm::runPortScan,
-                    onDiscoveryPing = discoveryVm::runPing,
-                    onDiscoveryTrace = discoveryVm::runTraceroute,
-                    onDiscoveryWol = discoveryVm::sendWol,
                     mapperCallbacks = MapperCallbacks(
                         onStartOrResume = mapperVm::startOrResume,
                         onPause = mapperVm::pause,
