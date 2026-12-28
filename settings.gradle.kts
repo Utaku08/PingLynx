@@ -38,4 +38,5 @@ include(
     ":features:feature-mapper",
     ":features:feature-settings",
     ":features:feature-dashboard",
+    ":features:feature-speedtest",
 )
