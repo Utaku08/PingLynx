@@ -1,42 +1,64 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PingLynx RF Report</title><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PingLynx RF Report v2.0</title><style>
 :root{--bg:#0b0f14;--surf:#141b24;--line:#283546;--txt:#e6edf6;--mut:#94a3b8;--acc:#00e5ff}
 body.light{--bg:#f8fafc;--surf:#fff;--line:#94a3b8;--txt:#0a0f14;--mut:#334155;--acc:#0369a1}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:13px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);height:100vh;display:flex;flex-direction:column;overflow:hidden}
 header{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--surf);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.brand{font-weight:700;color:var(--acc)}.meta{color:var(--mut);font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums;flex:1;min-width:150px}
-.btn{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;font-size:12px}.btn:hover{border-color:var(--acc);color:var(--acc)}
+.brand{font-weight:700;color:var(--acc)}.meta{color:var(--mut);font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums;flex:1;min-width:160px}
+.btn{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;font-size:12px}.btn:hover,.btn.act{border-color:var(--acc);color:var(--acc)}
 main{flex:1;display:flex;min-height:0;position:relative}
 aside{width:270px;background:var(--surf);border-right:1px solid var(--line);padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;z-index:2}
 h3{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-top:4px}
 label.chk{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;font-size:12px}input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
-select{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px}
+select,input[type=search]{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px}
 .ramp{height:8px;border-radius:4px}.ramp-lbl{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--mut)}
-.stage{flex:1;position:relative;overflow:hidden;background:var(--bg)}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.stage{flex:1;position:relative;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.view{flex:1;position:relative;min-height:0;overflow:auto}.view.hidden{display:none}
+canvas#map{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas#map:active{cursor:grabbing}
 .zoom{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px}
 .coord{position:absolute;left:12px;bottom:12px;background:var(--surf);opacity:.94;border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--mut)}
-.card{position:absolute;right:12px;bottom:12px;width:308px;max-width:calc(100% - 24px);background:var(--surf);opacity:.98;border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none}.card.open{display:block}
+.card{position:absolute;right:12px;bottom:12px;width:316px;max-width:calc(100% - 24px);background:var(--surf);opacity:.98;border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none}.card.open{display:block}
 .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:700;color:var(--acc)}.card-close{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px}.kv dt{color:var(--mut)}.kv dd{text-align:right;font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums;word-break:break-all}
 .pin-thumb{width:100%;max-height:150px;object-fit:cover;border-radius:6px;margin-top:8px;cursor:zoom-in;border:1px solid var(--line)}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}.lightbox.open{display:flex}
 .lightbox img{max-width:95vw;max-height:92vh;border-radius:8px;border:1px solid var(--line);cursor:zoom-out}
 .diff-ramp{height:8px;border-radius:4px;background:linear-gradient(90deg,#ef4444,#94a3b8,#22c55e)}
+.interf-ramp{height:8px;border-radius:4px;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444)}
 .panel{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;font-size:11px}
 .panel-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--acc)}
 .pill{padding:2px 6px;border-radius:5px;font:700 10px ui-monospace,monospace}.ok{background:rgba(52,211,153,.16);color:#34d399}.warn{background:rgba(251,191,36,.16);color:#fbbf24}.err{background:rgba(248,113,113,.16);color:#f87171}
-.sim-row{display:flex;gap:4px;align-items:center}.sim-row .btn{flex:1;padding:4px 6px;font-size:11px}.btn.act{border-color:var(--acc);color:var(--acc)}
+.sim-row{display:flex;gap:4px;align-items:center}.sim-row .btn{flex:1;padding:4px 6px;font-size:11px}
 .bom{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;font:700 11px ui-monospace,monospace;font-variant-numeric:tabular-nums}.bom span{display:block;font:400 9px system-ui;color:var(--mut)}
 .sec-item{border-left:2px solid var(--line);padding-left:6px;color:var(--mut);font-size:10px;line-height:1.3}
+.spec-wrap{padding:12px;display:flex;flex-direction:column;gap:10px}
+.spec-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.spec{width:100%;border-collapse:collapse;font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+table.spec th,table.spec td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.spec th{background:var(--surf);color:var(--mut);cursor:pointer;position:sticky;top:0}
+table.spec tr:hover{background:rgba(0,229,255,.08);cursor:pointer}
+canvas#specCanvas{width:100%;height:210px;background:var(--surf);border:1px solid var(--line);border-radius:8px;display:block}
+.gallery{padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.gal-card{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.gal-card img{width:100%;height:140px;object-fit:cover;border-radius:6px;cursor:zoom-in}
 input[type=range]{width:100%;accent-color:var(--acc)}
 @media(max-width:740px){main{flex-direction:column}aside{width:100%;max-height:36%;border-right:0;border-bottom:1px solid var(--line)}}
 </style></head>
 <body>
-<header><span class="brand">PingLynx</span><span class="meta" id="metaLine">Offline Report</span>
-  <button class="btn" id="themeBtn" type="button">Clair</button><button class="btn" id="fitBtn" type="button">Centrer</button>
-  <button class="btn" id="dlJsonBtn" type="button">JSON</button><button class="btn" id="dlMdBtn" type="button">Markdown</button><button class="btn" id="dlGeoBtn" type="button">GeoJSON</button>
+<header>
+  <span class="brand">PingLynx v2.0</span>
+  <span class="meta" id="metaLine">Offline Report</span>
+  <button class="btn act" id="tabMapBtn" type="button">Carte</button>
+  <button class="btn" id="tabSpecBtn" type="button">Spectre &amp; Canaux</button>
+  <button class="btn" id="tabGalBtn" type="button">Galerie Photos</button>
+  <button class="btn" id="themeBtn" type="button">Clair</button>
+  <button class="btn" id="fitBtn" type="button">Centrer</button>
+  <button class="btn" id="dlJsonBtn" type="button">JSON</button>
+  <button class="btn" id="dlMdBtn" type="button">Markdown</button>
+  <button class="btn" id="dlGeoBtn" type="button">GeoJSON</button>
+  <button class="btn" id="dlCsvBtn" type="button">CSV Bornes</button>
 </header>
 <main>
   <aside>
@@ -45,17 +67,20 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     <h3>Couches RF</h3>
     <label class="chk"><input type="checkbox" id="ly24" checked>Wi-Fi 2.4 GHz</label><label class="chk"><input type="checkbox" id="ly5" checked>Wi-Fi 5 GHz</label><label class="chk"><input type="checkbox" id="ly6" checked>Wi-Fi 6 GHz</label>
     <h3>Calques Carte</h3>
-    <label class="chk"><input type="checkbox" id="lyHeat" checked>Couverture Wi-Fi (IDW)</label>
+    <label class="chk"><input type="checkbox" id="lyHeat" checked>Couverture RSSI (IDW)</label>
+    <label class="chk"><input type="checkbox" id="lyInterf">Interf&eacute;rences CCI/ACI</label>
+    <label class="chk"><input type="checkbox" id="lyWalls" checked>Murs D&eacute;tect&eacute;s</label>
     <label class="chk"><input type="checkbox" id="lyDz" checked><span id="dzLbl">Zones mortes &lt; -75 dBm</span></label>
-    <label class="chk"><input type="checkbox" id="lyAps" checked>Bornes D&eacute;tect&eacute;es + Port&eacute;es + Distances</label>
-    <label class="chk"><input type="checkbox" id="lyGsm">Couche GSM 4G/5G (RSRP)</label>
+    <label class="chk"><input type="checkbox" id="lyAps" checked>Bornes + Port&eacute;es + Distances</label>
+    <label class="chk"><input type="checkbox" id="lyGsm">GSM 4G/5G (enregistr&eacute;s)</label>
     <label class="chk"><input type="checkbox" id="lyPath" checked>Parcours &amp; Pas</label>
     <label class="chk"><input type="checkbox" id="lyAnchors" checked>Ancres GPS</label>
     <label class="chk"><input type="checkbox" id="lyPins" checked>Photos &amp; Notes</label>
-    <label class="chk"><input type="checkbox" id="lyDrops" checked>Drops Roaming (MOS)</label>
-    <label class="chk"><input type="checkbox" id="lyDelta">Diff Avant/Apr&egrave;s (&Delta; dB)</label>
-    <h3>Fond cartographique (en ligne)</h3><select id="osmMode"><option value="off">Hors-ligne (grille sombre)</option><option value="osm">OpenStreetMap (rue)</option><option value="sat">Satellite (Esri Imagery)</option></select>
+    <label class="chk"><input type="checkbox" id="lyDrops" checked>Drops Roaming</label>
+    <label class="chk"><input type="checkbox" id="lyDelta">Diff &Delta; dB</label>
+    <h3>Fond cartographique (en ligne)</h3><select id="osmMode"><option value="off">Hors-ligne (grille)</option><option value="osm">OpenStreetMap</option><option value="sat">Satellite (Esri)</option></select>
     <h3>Echelle RSSI (<span id="palLbl">THERMAL</span>)</h3><div class="ramp" id="rampBar"></div><div class="ramp-lbl"><span>-90 dBm</span><span>-60</span><span>-30 dBm</span></div>
+    <h3>Interf&eacute;rences CCI/ACI</h3><div class="interf-ramp"></div><div class="ramp-lbl"><span>0% Libre</span><span>50%</span><span>100% Satur&eacute;</span></div>
     <h3>Diff Thermique (&Delta; dB)</h3><div class="diff-ramp"></div><div class="ramp-lbl"><span>-20 dB</span><span>0</span><span>+20 dB</span></div>
     <h3>Audit S&eacute;curit&eacute; RF</h3>
     <div class="panel" id="secPanel"><div class="panel-h"><span id="secScore">Risk: --/100</span><span class="pill ok" id="secGrade">LOW</span></div><div id="secSummary" style="color:var(--mut);font-size:10px"></div><div id="secList"></div></div>
@@ -63,25 +88,35 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     <div class="panel" id="simPanel">
       <div class="sim-row"><select id="simMode"><option value="REAL">R&eacute;el</option><option value="SIM">Simul&eacute;</option><option value="COMB">Combin&eacute;</option></select><select id="simBand"><option value="GHZ_5">5 GHz</option><option value="GHZ_2_4">2.4 GHz</option><option value="GHZ_6">6 GHz</option></select></div>
       <select id="simApModel"></select>
-      <div class="sim-row"><button class="btn" id="simAddBtn" type="button">+ AP</button><button class="btn" id="simWallBtn" type="button">Mur</button><button class="btn" id="simResetBtn" type="button">Reset</button></div>
+      <div class="sim-row"><button class="btn" id="simAddBtn" type="button">+ AP</button><button class="btn" id="simSeedBtn" type="button">Depuis APs</button><button class="btn" id="simWallBtn" type="button">Mur</button><button class="btn" id="simResetBtn" type="button">Reset</button></div>
       <div class="sim-row"><select id="simWallMat"><option value="12">B&eacute;ton 12 dB</option><option value="15">M&eacute;tal 15 dB</option><option value="20">Bac Acier 20 dB</option><option value="8">Brique 8 dB</option><option value="3">Placo 3 dB</option></select></div>
-      <label style="font-size:10px;color:var(--mut)">Exposant m&eacute;tal n = <b id="simExpLbl">3.0</b><input type="range" id="simExpN" min="2.2" max="4.5" step="0.1" value="3.0"></label>
-      <div id="simSelBox" style="display:none"><label style="font-size:10px;color:var(--mut)">Azimut c&ocirc;ne = <b id="simAzLbl">0&deg;</b><input type="range" id="simAz" min="0" max="355" step="5" value="0"></label><button class="btn" id="simDelAp" type="button" style="width:100%">Supprimer AP s&eacute;lectionn&eacute;</button></div>
+      <label style="font-size:10px;color:var(--mut)">Exposant n = <b id="simExpLbl">3.0</b><input type="range" id="simExpN" min="2.2" max="4.5" step="0.1" value="3.0"></label>
+      <div id="simSelBox" style="display:none"><label style="font-size:10px;color:var(--mut)">Azimut = <b id="simAzLbl">0&deg;</b><input type="range" id="simAz" min="0" max="355" step="5" value="0"></label><button class="btn" id="simDelAp" type="button" style="width:100%">Supprimer AP</button></div>
       <div class="bom"><div><b id="bomCount">0</b><span>Bornes</span></div><div><b id="bomPoe">0 W</b><span>PoE</span></div><div><b id="bomCov">&mdash;</b><span>&ge; -65 dBm</span></div></div>
     </div>
   </aside>
   <div class="stage">
-    <canvas id="map"></canvas>
-    <div class="zoom">
-      <button class="btn" id="zIn" type="button">+</button>
-      <button class="btn" id="zOut" type="button">&minus;</button>
+    <div class="view" id="viewMap">
+      <canvas id="map"></canvas>
+      <div class="zoom"><button class="btn" id="zIn" type="button">+</button><button class="btn" id="zOut" type="button">&minus;</button></div>
+      <div class="coord" id="coordBox">--</div>
+      <div class="card" id="inspector"><div class="card-head"><span id="insTitle"></span><button class="card-close" id="insClose" type="button">&times;</button></div><dl class="kv" id="insBody"></dl><img id="insImg" class="pin-thumb" alt="Photo pin" style="display:none"></div>
     </div>
-    <div class="coord" id="coordBox">--</div>
-    <div class="card" id="inspector">
-      <div class="card-head"><span id="insTitle"></span><button class="card-close" id="insClose" type="button">&times;</button></div>
-      <dl class="kv" id="insBody"></dl>
-      <img id="insImg" class="pin-thumb" alt="Photo pin" style="display:none">
+    <div class="view hidden" id="viewSpec">
+      <div class="spec-wrap">
+        <div class="spec-tools">
+          <select id="specBandSel" style="width:auto"><option value="GHZ_2_4">2.4 GHz</option><option value="GHZ_5" selected>5 GHz</option><option value="GHZ_6">6 GHz</option></select>
+          <input type="search" id="specSearch" placeholder="Rechercher SSID, BSSID, OUI, s&eacute;curit&eacute;…" style="max-width:300px">
+        </div>
+        <canvas id="specCanvas"></canvas>
+        <div style="overflow:auto"><table class="spec" id="specTable"><thead><tr>
+          <th data-sort="ssid">SSID</th><th data-sort="bssid">BSSID</th><th data-sort="vendor">OUI</th><th data-sort="wifiStandard">Gen</th>
+          <th data-sort="security">S&eacute;curit&eacute;</th><th data-sort="ch">Canal/Larg.</th><th data-sort="maxRssi">Max dBm</th>
+          <th data-sort="congestionScore">CCI/ACI (Cong)</th><th data-sort="rangeM">Dist/Port&eacute;e</th><th>GPS</th>
+        </tr></thead><tbody id="specBody"></tbody></table></div>
+      </div>
     </div>
+    <div class="view hidden" id="viewGal"><div class="gallery" id="galGrid"></div></div>
   </div>
 </main>
 <div class="lightbox" id="lightbox"><img id="lightboxImg" alt="Photo plein écran"></div>
@@ -89,168 +124,97 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 const REPORT = /*__WIPROBER_DATA__*/null;
 (() => {
   if (!REPORT) return;
-  const M = REPORT.meta || {}, DL = REPORT.downloads || {}, R_EARTH = 6378137, anchored = !!M.anchored;
+  const M = REPORT.meta || {}, R_EARTH = 6378137, anchored = !!M.anchored;
   const PAL = {
     THERMAL: [[185,28,28],[234,88,12],[250,204,21],[34,197,94],[6,182,212]],
     VIRIDIS: [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]],
     TURBO: [[48,18,59],[40,188,235],[164,252,60],[251,126,33],[122,4,3]],
     HIGH_CONTRAST: [[15,23,42],[29,78,216],[56,189,248],[250,204,21],[234,88,12]]
   };
-  const palName = PAL[M.heatmapPalette] ? M.heatmapPalette : 'THERMAL';
-  const stops = PAL[palName];
+  const palName = PAL[M.heatmapPalette] ? M.heatmapPalette : 'THERMAL', stops = PAL[palName];
   const cb = id => document.getElementById(id);
-  const cv = cb('map'), ctx = cv.getContext('2d'), ssidSel = cb('ssidFilter'), bandSel = cb('bandFilter');
-  const coordBox = cb('coordBox'), ins = cb('inspector'), insTitle = cb('insTitle'), insBody = cb('insBody'), insImg = cb('insImg'), lb = cb('lightbox'), lbImg = cb('lightboxImg'), osmMode = cb('osmMode');
-  const ly = { g24:cb('ly24'), g5:cb('ly5'), g6:cb('ly6'), gsm:cb('lyGsm'), heat:cb('lyHeat'), aps:cb('lyAps'), dz:cb('lyDz'), path:cb('lyPath'), anchors:cb('lyAnchors'), pins:cb('lyPins'), drops:cb('lyDrops'), delta:cb('lyDelta') };
+  const cv = cb('map'), ctx = cv.getContext('2d'), specCv = cb('specCanvas'), sctx = specCv.getContext('2d');
+  const ssidSel = cb('ssidFilter'), bandSel = cb('bandFilter'), osmMode = cb('osmMode');
+  const coordBox = cb('coordBox'), ins = cb('inspector'), insTitle = cb('insTitle'), insBody = cb('insBody'), insImg = cb('insImg'), lb = cb('lightbox'), lbImg = cb('lightboxImg');
+  const ly = { g24:cb('ly24'), g5:cb('ly5'), g6:cb('ly6'), gsm:cb('lyGsm'), heat:cb('lyHeat'), interf:cb('lyInterf'), walls:cb('lyWalls'), aps:cb('lyAps'), dz:cb('lyDz'), path:cb('lyPath'), anchors:cb('lyAnchors'), pins:cb('lyPins'), drops:cb('lyDrops'), delta:cb('lyDelta') };
   cb('palLbl').textContent = palName;
   cb('rampBar').style.background = `linear-gradient(90deg,${stops.map(s=>`rgb(${s[0]},${s[1]},${s[2]})`).join(',')})`;
   if (!anchored) osmMode.disabled = true;
   if (M.deadzoneThresholdDbm != null) cb('dzLbl').textContent = `Zones mortes < ${Math.round(M.deadzoneThresholdDbm)} dBm`;
 
-  const refLat = M.refLat || (REPORT.path[0] && REPORT.path[0].lat) || 0;
-  const refLon = M.refLon || (REPORT.path[0] && REPORT.path[0].lon) || 0;
+  const refLat = M.refLat || ((REPORT.path||[])[0] && REPORT.path[0].lat) || 0;
+  const refLon = M.refLon || ((REPORT.path||[])[0] && REPORT.path[0].lon) || 0;
   const cosLat = Math.cos(refLat * Math.PI / 180) || 1;
   const toProj = p => anchored && p.lat != null && p.lon != null
     ? { x: (p.lon - refLon) * Math.PI / 180 * R_EARTH * cosLat, y: (p.lat - refLat) * Math.PI / 180 * R_EARTH }
     : { x: p.x || 0, y: p.y || 0 };
   const projToGeo = (x, y) => ({ lat: refLat + (y / R_EARTH) * 180 / Math.PI, lon: refLon + (x / (R_EARTH * cosLat)) * 180 / Math.PI });
-  const lonToTx = (lon, z) => ((lon + 180) / 360) * Math.pow(2, z);
-  const latToTy = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z); };
-  const txToLon = (tx, z) => tx / Math.pow(2, z) * 360 - 180;
-  const tyToLat = (ty, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * ty / Math.pow(2, z)))) * 180 / Math.PI;
-  const fmtGps = p => p.lat != null && p.lon != null ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : 'non ancré';
-  const fmtLoc = p => `${(p.x||0).toFixed(2)} m, ${(p.y||0).toFixed(2)} m`;
-
+  const fmtGps = p => p.lat != null && p.lon != null ? `${Number(p.lat).toFixed(6)}, ${Number(p.lon).toFixed(6)}` : 'local';
+  const fmtLoc = p => `${Number(p.x||0).toFixed(2)} m, ${Number(p.y||0).toFixed(2)} m`;
   const ssids = [...new Set([...(REPORT.wifiSamples||[]).map(s=>s.ssid), ...(REPORT.aps||[]).map(a=>a.ssid)].filter(Boolean))].sort();
   ssids.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; ssidSel.appendChild(o); });
-  cb('metaLine').textContent = `${M.sessionId||'session'} · ${anchored?'WGS84':'Métrique'} · ${M.sampleCount||0} pts · ${M.totalSteps||0} pas · ${(M.totalDistanceMeters||0).toFixed(1)} m` + (anchored ? ` · RMSE ${(M.rmseMeters||0).toFixed(2)} m` : '');
+  cb('metaLine').textContent = `${M.sessionId||'session'} · ${M.coordinateSource||M.crsMode||'LOCAL'} · ${M.sampleCount||0} pts · ${M.totalSteps||0} pas · ${(M.totalDistanceMeters||0).toFixed(1)} m · ${M.coveragePctAt65Dbm??0}% >=-65`;
 
   let cam = { cx:0, cy:0, ppm:24 }, heatCv = null, heatBox = null, simCv = null, simBox = null, hitList = [], tileCache = new Map(), isLight = false;
-  const DEF_CAT = [{id:'u7-lr',name:'U7-LR',pattern:'OMNI',poeWatts:14,eirp24:20,eirp5:23,eirp6:null,bw24:360,bw5:360,bw6:360,f2bDb:0},{id:'u7-outdoor',name:'U7-Outdoor (45°)',pattern:'DIRECTIONAL',poeWatts:19,eirp24:20,eirp5:23,eirp6:null,bw24:90,bw5:45,bw6:45,f2bDb:20},{id:'u6-lr',name:'U6-LR',pattern:'OMNI',poeWatts:16.5,eirp24:20,eirp5:23,eirp6:null,bw24:360,bw5:360,bw6:360,f2bDb:0},{id:'u7-pro',name:'U7-Pro',pattern:'OMNI',poeWatts:21,eirp24:20,eirp5:23,eirp6:23,bw24:360,bw5:360,bw6:360,f2bDb:0},{id:'u7-industrial',name:'U7-Industrial',pattern:'OMNI',poeWatts:21,eirp24:20,eirp5:23,eirp6:23,bw24:360,bw5:360,bw6:360,f2bDb:0}];
+  let simAps = (REPORT.simAps || []).map(a => ({...a})), simWalls = (REPORT.simWalls || []).map(w => ({...w})), simSelId = null, wallTool = false, wallDraft = null, dragAp = null;
+  const DEF_CAT = [{id:'u7-lr',name:'U7-LR',pattern:'OMNI',poeWatts:14,eirp24:20,eirp5:23,eirp6:null,bw24:360,bw5:360,bw6:360,f2bDb:0},{id:'u7-outdoor',name:'U7-Outdoor',pattern:'DIRECTIONAL',poeWatts:19,eirp24:20,eirp5:23,eirp6:null,bw24:90,bw5:45,bw6:45,f2bDb:20},{id:'u7-pro',name:'U7-Pro',pattern:'OMNI',poeWatts:21,eirp24:20,eirp5:23,eirp6:23,bw24:360,bw5:360,bw6:360,f2bDb:0}];
   const simCat = (REPORT.simCatalog && REPORT.simCatalog.length) ? REPORT.simCatalog : DEF_CAT;
   const simApSel = cb('simApModel'), simModeEl = cb('simMode'), simBandEl = cb('simBand'), simExpEl = cb('simExpN'), simAzEl = cb('simAz'), simWallMatEl = cb('simWallMat');
   simCat.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = `${p.name} (${p.poeWatts}W)`; simApSel.appendChild(o); });
-  let simAps = (REPORT.simAps || []).map(a => ({...a})), simWalls = (REPORT.simWalls || []).map(w => ({...w})), simSelId = null, wallTool = false, wallDraft = null, dragAp = null, simCovPct = null;
-  function renderSecurity() {
-    const sec = REPORT.security; if (!sec) return;
-    const score = sec.riskScore || 0, grade = sec.riskGrade || 'LOW';
-    cb('secScore').textContent = `Risk: ${score}/100`;
-    const gEl = cb('secGrade'); gEl.textContent = grade; gEl.className = 'pill ' + (grade==='LOW'?'ok':grade==='MODERATE'?'warn':'err');
-    const fs = sec.findings || [], rogue = fs.filter(f => /ROGUE|EVIL/.test(f.ruleId)).length, crypto = fs.filter(f => /CRYPTO/.test(f.ruleId)).length, leak = fs.filter(f => /LEAKAGE/.test(f.ruleId)).length;
-    cb('secSummary').textContent = `${sec.auditedApCount||0} AP · Rogue/ET ${rogue} · Crypto ${crypto} · Fuite ${leak}`;
-    const list = cb('secList'); list.textContent = '';
-    fs.slice(0, 4).forEach(f => { const d = document.createElement('div'); d.className = 'sec-item'; d.textContent = `[${f.severity}] ${f.title} (${f.ssid||f.bssid})`; list.appendChild(d); });
-    (sec.remediations || []).slice(0, 2).forEach(r => { const d = document.createElement('div'); d.className = 'sec-item'; d.textContent = `• ${r}`; list.appendChild(d); });
-  }
-  renderSecurity();
-  function segHit(ax,ay,bx,by,cx,cy,dx,dy){ const o1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax),o2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax); if((o1>0&&o2>0)||(o1<0&&o2<0))return false; const o3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx),o4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx); return !((o3>0&&o4>0)||(o3<0&&o4<0)); }
-  function rebuildSimHeatmap() {
-    const mode = simModeEl.value, band = simBandEl.value, expN = parseFloat(simExpEl.value) || 3.0;
-    cb('simExpLbl').textContent = expN.toFixed(1);
-    let poe = 0; simAps.forEach(a => { const p = simCat.find(c => c.id === a.profileId); if (p) poe += p.poeWatts || 0; });
-    cb('bomCount').textContent = `${simAps.length}`; cb('bomPoe').textContent = `${poe.toFixed(1)} W`;
-    if (mode === 'REAL' || !simAps.length) { simCv = null; simBox = null; cb('bomCov').textContent = '—'; return; }
-    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    const grow = (x,y)=>{ if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; };
-    simAps.forEach(a=>grow(a.x,a.y)); simWalls.forEach(w=>{grow(w.x1,w.y1);grow(w.x2,w.y2);});
-    if (heatBox) { grow(heatBox.minX,heatBox.minY); grow(heatBox.maxX,heatBox.maxY); }
-    x0-=6; y0-=6; x1+=6; y1+=6;
-    const spX = Math.max(4, x1 - x0), spY = Math.max(4, y1 - y0), cols = 72, rows = 72, cw = spX / cols, ch = spY / rows;
-    const off = document.createElement('canvas'); off.width = cols; off.height = rows;
-    const octx = off.getContext('2d'), img = octx.createImageData(cols, rows), data = img.data;
-    const fMhz = band==='GHZ_2_4'?2437:band==='GHZ_6'?6175:5220, l0 = 20*Math.log10(fMhz)-28;
-    const realData = (mode==='COMB' && heatCv && heatBox) ? heatCv.getContext('2d').getImageData(0,0,heatCv.width,heatCv.height) : null;
-    let covered = 0, total = cols * rows;
-    for (let r = 0; r < rows; r++) {
-      const wy0 = y1 - (r + 0.5) * ch;
-      for (let c = 0; c < cols; c++) {
-        const wx0 = x0 + (c + 0.5) * cw; let best = -Infinity;
-        for (const a of simAps) {
-          const p = simCat.find(k => k.id === a.profileId) || simCat[0];
-          const eirp = band==='GHZ_2_4'?p.eirp24:band==='GHZ_6'?p.eirp6:p.eirp5; if (eirp == null) continue;
-          const bw = (band==='GHZ_2_4'?p.bw24:band==='GHZ_6'?p.bw6:p.bw5) || 360;
-          const dx = wx0 - a.x, dy = wy0 - a.y, d = Math.max(1, Math.hypot(dx, dy, 1.6));
-          let roll = 0;
-          if (p.pattern === 'DIRECTIONAL' && bw < 359) {
-            let ang = (Math.atan2(dy, dx) * 180 / Math.PI - (a.azimuthDeg || 0)) % 360;
-            if (ang > 180) ang -= 360; if (ang < -180) ang += 360;
-            roll = Math.min(12 * Math.pow(ang / bw, 2), p.f2bDb || 20);
-          }
-          let wl = 0;
-          for (const w of simWalls) if (segHit(a.x,a.y,wx0,wy0,w.x1,w.y1,w.x2,w.y2)) wl += w.lossDb || 12;
-          const v = eirp - (l0 + 10 * expN * Math.log10(d)) - roll - wl;
-          if (v > best) best = v;
-        }
-        if (best >= -65) covered++;
-        const rgba = rampRgba(best, 165), i4 = (r * cols + c) * 4;
-        data[i4]=rgba[0]; data[i4+1]=rgba[1]; data[i4+2]=rgba[2]; data[i4+3]=rgba[3];
-      }
-    }
-    octx.putImageData(img, 0, 0); simCv = off; simBox = { minX:x0, minY:y0, maxX:x1, maxY:y1 };
-    simCovPct = Math.round(covered * 100 / total); cb('bomCov').textContent = `${simCovPct}%`;
-  }
+
   const sx = x => cv.width / 2 + (x - cam.cx) * cam.ppm;
   const sy = y => cv.height / 2 - (y - cam.cy) * cam.ppm;
   const wx = px => cam.cx + (px - cv.width / 2) / cam.ppm;
   const wy = py => cam.cy - (py - cv.height / 2) / cam.ppm;
+  const rampRgba = (dbm, a) => { const t = Math.max(0, Math.min(1, (dbm + 90) / 60)), sc = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(sc)), f = sc - i, c0 = stops[i], c1 = stops[i + 1]; return [(c0[0] + (c1[0] - c0[0]) * f) | 0, (c0[1] + (c1[1] - c0[1]) * f) | 0, (c0[2] + (c1[2] - c0[2]) * f) | 0, a]; };
+  const interfRgba = (score, a) => { const t = Math.max(0, Math.min(1, score / 100)); return t < 0.5 ? [Math.round(34 + 416 * t), 204, Math.round(94 - 146 * t), a] : [239, Math.round(204 - 272 * (t - 0.5)), Math.round(21 + 94 * (t - 0.5)), a]; };
+  const enabledBands = () => { const s = new Set(); if (ly.g24.checked) s.add('GHZ_2_4'); if (ly.g5.checked) s.add('GHZ_5'); if (ly.g6.checked) s.add('GHZ_6'); return s; };
 
-  function rampRgba(dbm, a) {
-    const t = Math.max(0, Math.min(1, (dbm + 90) / 60)), sc = t * (stops.length - 1);
-    const i = Math.min(stops.length - 2, Math.floor(sc)), f = sc - i, c0 = stops[i], c1 = stops[i + 1];
-    return [(c0[0] + (c1[0] - c0[0]) * f) | 0, (c0[1] + (c1[1] - c0[1]) * f) | 0, (c0[2] + (c1[2] - c0[2]) * f) | 0, a];
+  function renderSecurity() {
+    const sec = REPORT.security; if (!sec) return;
+    cb('secScore').textContent = `Risk: ${sec.riskScore||0}/100`;
+    const g = sec.riskGrade || 'LOW', gEl = cb('secGrade'); gEl.textContent = g; gEl.className = 'pill ' + (g==='LOW'?'ok':g==='MODERATE'?'warn':'err');
+    const fs = sec.findings || []; cb('secSummary').textContent = `${sec.auditedApCount||0} AP · ${fs.length} alerte(s)`;
+    const list = cb('secList'); list.textContent = '';
+    fs.slice(0, 5).forEach(f => { const d = document.createElement('div'); d.className = 'sec-item'; d.textContent = `[${f.severity}] ${f.title} (${f.ssid||f.bssid})`; list.appendChild(d); });
   }
-
-  function enabledBands() {
-    const s = new Set();
-    if (ly.g24.checked) s.add('GHZ_2_4');
-    if (ly.g5.checked) s.add('GHZ_5');
-    if (ly.g6.checked) s.add('GHZ_6');
-    return s;
-  }
+  renderSecurity();
 
   function activeSamples() {
     const ssid = ssidSel.value, bands = enabledBands(), pts = [];
-    if (ly.gsm.checked) for (const c of (REPORT.cellSamples || [])) { const p = toProj(c); pts.push({ x:p.x, y:p.y, dbm:c.dbm }); }
-    if (bands.size) for (const w of (REPORT.wifiSamples || [])) {
-      if (!bands.has(w.band) && w.band !== 'UNKNOWN') continue;
-      if (ssid && w.ssid !== ssid) continue;
-      const p = toProj(w); pts.push({ x:p.x, y:p.y, dbm:w.rssi });
-    }
+    if (ly.interf.checked) { for (const p of (REPORT.path || [])) { const q = toProj(p); pts.push({ x:q.x, y:q.y, val:p.cong||0, mode:'interf' }); } return pts; }
+    if (ly.gsm.checked) for (const c of (REPORT.cellSamples || [])) { const p = toProj(c); pts.push({ x:p.x, y:p.y, val:c.dbm, mode:'rssi' }); }
+    if (bands.size) for (const w of (REPORT.wifiSamples || [])) { if ((!bands.has(w.band) && w.band !== 'UNKNOWN') || (ssid && w.ssid !== ssid)) continue; const p = toProj(w); pts.push({ x:p.x, y:p.y, val:w.rssi, mode:'rssi' }); }
     return pts;
   }
 
   function rebuildHeatmap() {
-    if (!ly.heat.checked) { heatCv = null; heatBox = null; return; }
-    const pts = activeSamples();
-    if (!pts.length) { heatCv = null; heatBox = null; return; }
+    if (!ly.heat.checked && !ly.interf.checked) { heatCv = null; heatBox = null; return; }
+    const pts = activeSamples(); if (!pts.length) { heatCv = null; heatBox = null; return; }
     let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
     for (const p of pts) { if(p.x<minX)minX=p.x; if(p.x>maxX)maxX=p.x; if(p.y<minY)minY=p.y; if(p.y>maxY)maxY=p.y; }
-    const pad = 2.5; minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-    const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
-    const step = Math.max(0.5, Math.max(spanX, spanY) / 96);
+    const pad = 2.5; minX-=pad; minY-=pad; maxX+=pad; maxY+=pad;
+    const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY), step = Math.max(0.5, Math.max(spanX, spanY) / 96);
     const cols = Math.max(2, Math.ceil(spanX / step)), rows = Math.max(2, Math.ceil(spanY / step));
     const off = document.createElement('canvas'); off.width = cols; off.height = rows;
-    const octx = off.getContext('2d'), img = octx.createImageData(cols, rows), data = img.data;
-    const maxR2 = Math.pow(Math.max(8, step * 10), 2);
-    for (let r = 0; r < rows; r++) {
-      const wy0 = maxY - (r + 0.5) * step;
-      for (let c = 0; c < cols; c++) {
-        const wx0 = minX + (c + 0.5) * step;
-        let ws = 0, vs = 0, exact = null;
-        for (let i = 0; i < pts.length; i++) {
-          const dx = wx0 - pts[i].x, dy = wy0 - pts[i].y, d2 = dx*dx + dy*dy;
-          if (d2 < 1e-4) { exact = pts[i].dbm; break; }
-          if (d2 > maxR2) continue;
-          const w = 1 / d2; ws += w; vs += w * pts[i].dbm;
-        }
-        if (exact !== null || ws > 0) {
-          const rgba = rampRgba(exact !== null ? exact : vs / ws, 170), idx = (r * cols + c) * 4;
-          data[idx]=rgba[0]; data[idx+1]=rgba[1]; data[idx+2]=rgba[2]; data[idx+3]=rgba[3];
-        }
-      }
-    }
-    octx.putImageData(img, 0, 0);
-    heatCv = off; heatBox = { minX, minY, maxX, maxY };
+    const octx = off.getContext('2d'), img = octx.createImageData(cols, rows), data = img.data, maxR2 = Math.pow(Math.max(8, step * 10), 2);
+    for (let r = 0; r < rows; r++) { const wy0 = maxY - (r + 0.5) * step; for (let c = 0; c < cols; c++) { const wx0 = minX + (c + 0.5) * step; let ws = 0, vs = 0, exact = null; for (let i = 0; i < pts.length; i++) { const dx = wx0 - pts[i].x, dy = wy0 - pts[i].y, d2 = dx*dx + dy*dy; if (d2 < 1e-4) { exact = pts[i].val; break; } if (d2 > maxR2) continue; const w = 1 / d2; ws += w; vs += w * pts[i].val; } if (exact !== null || ws > 0) { const v = exact !== null ? exact : vs / ws, rgba = pts[0].mode === 'interf' ? interfRgba(v, 160) : rampRgba(v, 170), idx = (r * cols + c) * 4; data[idx]=rgba[0]; data[idx+1]=rgba[1]; data[idx+2]=rgba[2]; data[idx+3]=rgba[3]; } } }
+    octx.putImageData(img, 0, 0); heatCv = off; heatBox = { minX, minY, maxX, maxY };
+  }
+
+  function segHit(ax,ay,bx,by,cx,cy,dx,dy){ const o1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax),o2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax); if((o1>0&&o2>0)||(o1<0&&o2<0))return false; const o3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx),o4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx); return !((o3>0&&o4>0)||(o3<0&&o4<0)); }
+  function rebuildSimHeatmap() {
+    const mode = simModeEl.value, band = simBandEl.value, expN = parseFloat(simExpEl.value) || 3.0; cb('simExpLbl').textContent = expN.toFixed(1);
+    let poe = 0; simAps.forEach(a => { const p = simCat.find(c => c.id === a.profileId); if (p) poe += p.poeWatts || 0; });
+    cb('bomCount').textContent = `${simAps.length}`; cb('bomPoe').textContent = `${poe.toFixed(1)} W`;
+    if (mode === 'REAL' || !simAps.length) { simCv = null; simBox = null; cb('bomCov').textContent = '—'; return; }
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; const grow = (x,y)=>{ if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; };
+    simAps.forEach(a=>grow(a.x,a.y)); simWalls.forEach(w=>{grow(w.x1,w.y1);grow(w.x2,w.y2);}); if (heatBox) { grow(heatBox.minX,heatBox.minY); grow(heatBox.maxX,heatBox.maxY); }
+    x0-=6; y0-=6; x1+=6; y1+=6; const spX = Math.max(4, x1 - x0), spY = Math.max(4, y1 - y0), cols = 72, rows = 72, cw = spX / cols, ch = spY / rows;
+    const off = document.createElement('canvas'); off.width = cols; off.height = rows; const octx = off.getContext('2d'), img = octx.createImageData(cols, rows), data = img.data;
+    const fMhz = band==='GHZ_2_4'?2437:band==='GHZ_6'?6175:5220, l0 = 20*Math.log10(fMhz)-28; let covered = 0;
+    for (let r = 0; r < rows; r++) { const wy0 = y1 - (r + 0.5) * ch; for (let c = 0; c < cols; c++) { const wx0 = x0 + (c + 0.5) * cw; let best = -Infinity; for (const a of simAps) { const p = simCat.find(k => k.id === a.profileId) || simCat[0]; const eirp = band==='GHZ_2_4'?p.eirp24:band==='GHZ_6'?p.eirp6:p.eirp5; if (eirp == null) continue; const d = Math.max(1, Math.hypot(wx0 - a.x, wy0 - a.y, 1.6)); let wl = 0; for (const w of simWalls) if (segHit(a.x,a.y,wx0,wy0,w.x1,w.y1,w.x2,w.y2)) wl += w.lossDb || 12; const v = eirp - (l0 + 10 * expN * Math.log10(d)) - wl; if (v > best) best = v; } if (best >= -65) covered++; const rgba = rampRgba(best, 160), i4 = (r * cols + c) * 4; data[i4]=rgba[0]; data[i4+1]=rgba[1]; data[i4+2]=rgba[2]; data[i4+3]=rgba[3]; } }
+    octx.putImageData(img, 0, 0); simCv = off; simBox = { minX:x0, minY:y0, maxX:x1, maxY:y1 }; cb('bomCov').textContent = `${Math.round(covered * 100 / (cols * rows))}%`;
   }
 
   function fitView() {
@@ -262,236 +226,141 @@ const REPORT = /*__WIPROBER_DATA__*/null;
     cam.ppm = Math.max(2, Math.min(140, Math.min(cv.width, cv.height) * 0.72 / Math.max(4, Math.max(x1 - x0, y1 - y0))));
   }
 
-  function drawTiles() {
-    const mode = osmMode.value;
-    if (!anchored || mode === 'off') return;
-    const z = Math.max(14, Math.min(19, Math.round(Math.log2(156543.03 * cosLat * cam.ppm))));
-    const gMin = projToGeo(wx(0), wy(cv.height)), gMax = projToGeo(wx(cv.width), wy(0));
-    const tx0 = Math.floor(lonToTx(gMin.lon, z)), tx1 = Math.floor(lonToTx(gMax.lon, z));
-    const ty0 = Math.floor(latToTy(gMax.lat, z)), ty1 = Math.floor(latToTy(gMin.lat, z));
-    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
-      const key = `${mode}/${z}/${tx}/${ty}`;
-      let img = tileCache.get(key);
-      if (!img) {
-        img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => draw();
-        img.src = mode === 'sat'
-          ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`
-          : `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
-        tileCache.set(key, img);
-      }
-      if (img.complete && img.naturalWidth > 0) {
-        const p0 = toProj({ lat: tyToLat(ty, z), lon: txToLon(tx, z) });
-        const p1 = toProj({ lat: tyToLat(ty + 1, z), lon: txToLon(tx + 1, z) });
-        ctx.save(); ctx.globalAlpha = 0.55; ctx.drawImage(img, sx(p0.x), sy(p0.y), sx(p1.x) - sx(p0.x), sy(p1.y) - sy(p0.y)); ctx.restore();
-      }
-    }
-  }
-
   function draw() {
     ctx.fillStyle = isLight ? '#eef2f6' : '#0b0f14'; ctx.fillRect(0, 0, cv.width, cv.height);
-    drawTiles();
     if (!anchored || osmMode.value === 'off') {
-      const step = cam.ppm > 22 ? 1 : cam.ppm > 8 ? 5 : 10;
-      const gMin = isLight ? 'rgba(71,85,105,.18)' : 'rgba(148,163,184,.09)';
-      const gMaj = isLight ? 'rgba(71,85,105,.38)' : 'rgba(148,163,184,.22)';
+      const step = cam.ppm > 22 ? 1 : cam.ppm > 8 ? 5 : 10, gMin = isLight ? 'rgba(71,85,105,.18)' : 'rgba(148,163,184,.09)', gMaj = isLight ? 'rgba(71,85,105,.38)' : 'rgba(148,163,184,.22)';
       for (let x = Math.floor(wx(0)/step)*step; x <= Math.ceil(wx(cv.width)/step)*step; x += step) { ctx.strokeStyle = x % (step*5) === 0 ? gMaj : gMin; ctx.beginPath(); ctx.moveTo(sx(x), 0); ctx.lineTo(sx(x), cv.height); ctx.stroke(); }
       for (let y = Math.floor(wy(cv.height)/step)*step; y <= Math.ceil(wy(0)/step)*step; y += step) { ctx.strokeStyle = y % (step*5) === 0 ? gMaj : gMin; ctx.beginPath(); ctx.moveTo(0, sy(y)); ctx.lineTo(cv.width, sy(y)); ctx.stroke(); }
     }
     if (simModeEl.value !== 'SIM' && heatCv && heatBox) { ctx.imageSmoothingEnabled = true; ctx.drawImage(heatCv, sx(heatBox.minX), sy(heatBox.maxY), sx(heatBox.maxX) - sx(heatBox.minX), sy(heatBox.minY) - sy(heatBox.maxY)); }
-    if (simModeEl.value !== 'REAL' && simCv && simBox) { ctx.save(); ctx.globalAlpha = simModeEl.value==='COMB'?0.65:1; ctx.imageSmoothingEnabled = true; ctx.drawImage(simCv, sx(simBox.minX), sy(simBox.maxY), sx(simBox.maxX) - sx(simBox.minX), sy(simBox.minY) - sy(simBox.maxY)); ctx.restore(); }
-    for (const w of simWalls) { ctx.strokeStyle = (w.lossDb>=20?'#f87171':w.lossDb>=15?'#fbbf24':'#e2e8f0'); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx(w.x1),sy(w.y1)); ctx.lineTo(sx(w.x2),sy(w.y2)); ctx.stroke(); }
+    if (simModeEl.value !== 'REAL' && simCv && simBox) { ctx.save(); ctx.globalAlpha = simModeEl.value==='COMB'?0.65:1; ctx.drawImage(simCv, sx(simBox.minX), sy(simBox.maxY), sx(simBox.maxX) - sx(simBox.minX), sy(simBox.minY) - sy(simBox.maxY)); ctx.restore(); }
+    if (ly.walls.checked) for (const w of (REPORT.detectedWalls || [])) { const p1 = toProj({ x:w.x1, y:w.y1, lat:w.lat1, lon:w.lon1 }), p2 = toProj({ x:w.x2, y:w.y2, lat:w.lat2, lon:w.lon2 }); ctx.strokeStyle = w.lossDb>=18?'#f87171':w.lossDb>=14?'#fbbf24':'#e2e8f0'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx(p1.x), sy(p1.y)); ctx.lineTo(sx(p2.x), sy(p2.y)); ctx.stroke(); }
     if (wallDraft) { ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx(wallDraft.x1),sy(wallDraft.y1)); ctx.lineTo(sx(wallDraft.x2),sy(wallDraft.y2)); ctx.stroke(); }
-    for (const a of simAps) {
-      const p = simCat.find(k => k.id === a.profileId) || simCat[0], px = sx(a.x), py = sy(a.y), sel = a.id === simSelId;
-      const bw = (simBandEl.value==='GHZ_2_4'?p.bw24:simBandEl.value==='GHZ_6'?p.bw6:p.bw5) || 360;
-      if (p.pattern === 'DIRECTIONAL' && bw < 359) {
-        const cr = Math.max(28, 6 * cam.ppm), rad = -(a.azimuthDeg || 0) * Math.PI / 180, half = bw * Math.PI / 360;
-        ctx.fillStyle = 'rgba(0,229,255,.22)'; ctx.strokeStyle = sel?'#00e676':'#00e5ff'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py,cr,rad-half,rad+half); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-      ctx.fillStyle = sel ? '#00e676' : '#00e5ff'; ctx.beginPath(); ctx.arc(px,py,sel?9:7,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = '#041319'; ctx.beginPath(); ctx.arc(px,py,3,0,Math.PI*2); ctx.fill();
-    }
     hitList = [];
     if (ly.path.checked && (REPORT.path||[]).length) {
-      if (REPORT.path.length > 1) {
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = isLight ? '#0369a1' : '#e2f1ff'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); REPORT.path.forEach((p,i)=>{ const q=toProj(p); i?ctx.lineTo(sx(q.x),sy(q.y)):ctx.moveTo(sx(q.x),sy(q.y)); }); ctx.stroke();
-      }
-      for (const p of REPORT.path) {
-        const q = toProj(p), px = sx(q.x), py = sy(q.y);
-        ctx.fillStyle = isLight ? '#0369a1' : '#22d3ee'; ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI*2); ctx.fill();
-        hitList.push({ px, py, r: 10, title: `Point #${p.step ?? ''}`, rows: [
-          ['GPS', fmtGps(p)], ['Local (x,y)', fmtLoc(p)],
-          ['Wi-Fi', p.bestSsid || p.bestBssid ? `${p.bestSsid||''} (${p.bestBssid||'--'})` : '--'],
-          ['OUI / Vendeur', p.bestVendor || '--'],
-          ['RSSI / Canal', p.bestRssi!=null ? `${p.bestRssi} dBm · ${p.bestBand||''} ch${p.bestCh??'?'} ${p.bestWidth??''}` : '--'],
-          ['TxPower', p.txPower!=null ? `${p.txPower} dBm` : '--'],
-          ['GSM', p.gsmOp || p.gsmRsrp!=null ? `${p.gsmOp||''} ${p.gsmTech||''} ${p.gsmRsrp??'--'}/${p.gsmRsrq??'--'} (CID ${p.gsmCellId??'--'})` : '--'],
-          ['AP proche', p.nearestApDistM!=null ? `${p.nearestApDistM.toFixed(1)} m (${p.nearestApBssid?.slice(-5)||''})` : '--']
-        ]});
-      }
+      if (REPORT.path.length > 1) { ctx.strokeStyle = isLight ? '#0369a1' : '#e2f1ff'; ctx.lineWidth = 2.2; ctx.beginPath(); REPORT.path.forEach((p,i)=>{ const q=toProj(p); i?ctx.lineTo(sx(q.x),sy(q.y)):ctx.moveTo(sx(q.x),sy(q.y)); }); ctx.stroke(); }
+      for (const p of REPORT.path) { const q = toProj(p), px = sx(q.x), py = sy(q.y); ctx.fillStyle = isLight ? '#0369a1' : '#22d3ee'; ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI*2); ctx.fill(); }
     }
-    if (ly.dz.checked) for (const dz of (REPORT.deadzones || [])) {
-      const q = toProj(dz), px = sx(q.x), py = sy(q.y), r = Math.max(12, Math.sqrt(dz.area||1) * cam.ppm * 0.5);
-      const col = dz.severity === 'CRITICAL' ? '#ef4444' : dz.severity === 'SEVERE' ? '#f97316' : '#f59e0b';
-      ctx.fillStyle = col + '33'; ctx.strokeStyle = col; ctx.lineWidth = 1.8;
-      ctx.fillRect(px - r, py - r, r * 2, r * 2); ctx.strokeRect(px - r, py - r, r * 2, r * 2);
-      ctx.fillStyle = col; ctx.font = 'bold 11px ui-monospace,monospace'; ctx.fillText(`${dz.id||'DZ'} ${Math.round(dz.minRssi)}`, px - 22, py + 4);
-      hitList.push({ px, py, r: Math.max(16, r), title: `${dz.id||'DZ'} (${dz.severity})`, rows: [
-        ['GPS', fmtGps(dz)], ['Local (x,y)', fmtLoc(dz)], ['Min / Moy', `${dz.minRssi.toFixed(1)} / ${dz.meanRssi.toFixed(1)} dBm`],
-        ['Surface', `${(dz.area||0).toFixed(1)} m² (${dz.cells} cells)`],
-        ['AP proche', dz.distToNearestApM!=null ? `${dz.distToNearestApM.toFixed(1)} m (${dz.nearestApBssid||'--'})` : '--']
-      ]});
-    }
+    if (ly.dz.checked) for (const dz of (REPORT.deadzones || [])) { const q = toProj(dz), px = sx(q.x), py = sy(q.y), r = Math.max(12, Math.sqrt(dz.area||1) * cam.ppm * 0.5); ctx.fillStyle = 'rgba(239,68,68,.2)'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.8; ctx.fillRect(px-r, py-r, r*2, r*2); ctx.strokeRect(px-r, py-r, r*2, r*2); hitList.push({ px, py, r:Math.max(16, r), title:`${dz.id} (${dz.severity})`, rows:[['GPS',fmtGps(dz)],['Local',fmtLoc(dz)],['Min / Moy',`${dz.minRssi} / ${dz.meanRssi} dBm`],['Surface',`${dz.area} m²`]] }); }
     const ssid = ssidSel.value, bands = enabledBands();
     if (ly.aps.checked) {
-      for (const l of (REPORT.apLinks || [])) {
-        const p1 = toProj({ x:l.x1, y:l.y1, lat:l.lat1, lon:l.lon1 }), p2 = toProj({ x:l.x2, y:l.y2, lat:l.lat2, lon:l.lon2 });
-        ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = isLight ? 'rgba(3,105,161,.7)' : 'rgba(34,211,238,.65)'; ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.moveTo(sx(p1.x), sy(p1.y)); ctx.lineTo(sx(p2.x), sy(p2.y)); ctx.stroke(); ctx.restore();
-        ctx.fillStyle = isLight ? '#0369a1' : '#38bdf8'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText(`${l.distM.toFixed(1)}m`, (sx(p1.x)+sx(p2.x))/2+3, (sy(p1.y)+sy(p2.y))/2-3);
-      }
+      for (const l of (REPORT.apLinks || [])) { const p1 = toProj({x:l.x1,y:l.y1,lat:l.lat1,lon:l.lon1}), p2 = toProj({x:l.x2,y:l.y2,lat:l.lat2,lon:l.lon2}); ctx.save(); ctx.setLineDash([5,4]); ctx.strokeStyle='rgba(34,211,238,.6)'; ctx.beginPath(); ctx.moveTo(sx(p1.x),sy(p1.y)); ctx.lineTo(sx(p2.x),sy(p2.y)); ctx.stroke(); ctx.restore(); ctx.fillStyle='#38bdf8'; ctx.font='10px ui-monospace,monospace'; ctx.fillText(`${Number(l.distM||0).toFixed(1)}m`, (sx(p1.x)+sx(p2.x))/2+3, (sy(p1.y)+sy(p2.y))/2-3); }
       for (const ap of (REPORT.aps || [])) {
-        if (ssid && ap.ssid !== ssid) continue;
-        if (bands.size && !bands.has(ap.band) && ap.band !== 'UNKNOWN') continue;
+        if ((ssid && ap.ssid !== ssid) || (bands.size && !bands.has(ap.band) && ap.band !== 'UNKNOWN')) continue;
         const q = toProj(ap), px = sx(q.x), py = sy(q.y), rr = (ap.rangeM || 0) * cam.ppm;
-        if (rr > 6) { ctx.fillStyle = 'rgba(34,211,238,.07)'; ctx.strokeStyle = 'rgba(34,211,238,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
-        ctx.fillStyle = isLight ? '#0369a1' : '#38bdf8'; ctx.beginPath(); ctx.moveTo(px, py-8); ctx.lineTo(px+8, py); ctx.lineTo(px, py+8); ctx.lineTo(px-8, py); ctx.closePath(); ctx.fill();
+        if (rr > 6) { ctx.fillStyle = 'rgba(34,211,238,.07)'; ctx.strokeStyle = 'rgba(34,211,238,.35)'; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(px, py-8); ctx.lineTo(px+8, py); ctx.lineTo(px, py+8); ctx.lineTo(px-8, py); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI*2); ctx.fill();
-        const lbl = `${ap.ssid||ap.bssid.slice(-5)} ${ap.maxRssi}`;
-        ctx.font = 'bold 11px ui-monospace,monospace'; const tw = ctx.measureText(lbl).width + 8;
-        ctx.fillStyle = isLight ? 'rgba(255,255,255,.9)' : 'rgba(15,23,42,.9)'; ctx.fillRect(px + 10, py - 9, tw, 18);
-        ctx.fillStyle = isLight ? '#0a0f14' : '#e6edf6'; ctx.fillText(lbl, px + 14, py + 4);
-        hitList.push({ px, py, r: 16, title: ap.ssid || ap.bssid, rows: [
-          ['BSSID', ap.bssid], ['OUI / Vendeur', ap.vendor || '--'], ['GPS', fmtGps(ap)], ['Local (x,y)', fmtLoc(ap)],
-          ['Bande / Ch', `${ap.band} · ch${ap.ch??'?'} · ${ap.width??'?'} MHz`], ['Max / Moy', `${ap.maxRssi} / ${ap.meanRssi.toFixed(1)} dBm`],
-          ['TxPower', `${ap.txPower??'--'} dBm`], ['Portée est.', `~${ap.rangeM.toFixed(1)} m (${ap.samples} smp)`],
-          ['AP proche', ap.nearestApDistM!=null ? `${ap.nearestApDistM.toFixed(1)} m (${ap.nearestApBssid?.slice(-5)||''})` : '--']
-        ]});
+        const lbl = `${ap.ssid||ap.bssid.slice(-5)} ${ap.maxRssi}`; ctx.font='bold 11px ui-monospace,monospace'; const tw = ctx.measureText(lbl).width + 8;
+        ctx.fillStyle = isLight ? 'rgba(255,255,255,.9)' : 'rgba(15,23,42,.9)'; ctx.fillRect(px+10, py-9, tw, 18); ctx.fillStyle = isLight ? '#0a0f14' : '#e6edf6'; ctx.fillText(lbl, px+14, py+4);
+        hitList.push({ px, py, r:16, ap, title:ap.ssid||ap.bssid, rows:[['BSSID',ap.bssid],['OUI',ap.ouiVendor||ap.vendor||'--'],['Standard',ap.wifiStandard||'--'],['Sécurité',ap.security||'--'],['Canal / Larg.',`${ap.band} · c${ap.ch??'?'} · ${ap.width??'?'} MHz`],['CCI / ACI',`${ap.coChannelCount??0} / ${ap.adjacentChannelCount??0} (Cong ${ap.congestionScore??0})`],['Max / Moy',`${ap.maxRssi} / ${Number(ap.meanRssi||0).toFixed(1)} dBm`],['EIRP / Ref 1m',`${ap.txPowerEirpDbm??'--'} / ${ap.refRssi1mDbm??'--'} dBm`],['GPS',fmtGps(ap)],['Local',fmtLoc(ap)]] });
       }
     }
-    if (ly.gsm.checked) for (const c of (REPORT.cellSamples || [])) {
-      const q = toProj(c), px = sx(q.x), py = sy(q.y);
-      ctx.fillStyle = '#a78bfa'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI*2); ctx.fill();
-      hitList.push({ px, py, r: 12, title: `${c.tech} ${c.op||''}`, rows: [
-        ['GPS', fmtGps(c)], ['Local (x,y)', fmtLoc(c)], ['Signal', `${c.dbm} dBm`],
-        ['RSRP / RSRQ', `${c.rsrp??'--'} / ${c.rsrq??'--'}`], ['PCI / CID', `${c.pci??'--'} / ${c.cellId??'--'}`]
-      ]});
-    }
-    if (ly.delta.checked && REPORT.deltaGrid && REPORT.deltaGrid.cols > 0) {
-      const dg = REPORT.deltaGrid, cs = dg.cellSize;
-      for (let r = 0; r < dg.rows; r++) for (let c = 0; c < dg.cols; c++) {
-        const v = dg.values[r * dg.cols + c]; if (v == null) continue;
-        const t = Math.max(-1, Math.min(1, v / 20));
-        const cr = t < 0 ? 239 : Math.round(148 - 114 * t);
-        const cg = t < 0 ? Math.round(148 + 80 * t) : Math.round(148 + 49 * t);
-        const cb0 = t < 0 ? Math.round(148 + 80 * t) : Math.round(148 - 54 * t);
-        const x0 = sx(dg.originX + c * cs), y0 = sy(dg.originY + (r + 1) * cs), w = Math.max(1, cs * cam.ppm);
-        ctx.fillStyle = `rgba(${cr},${cg},${cb0},0.62)`; ctx.fillRect(x0, y0, w, w);
-      }
-    }
-    if (ly.drops.checked) for (const d of (REPORT.roamDrops || [])) {
-      const q = toProj(d), px = sx(q.x), py = sy(q.y), col = d.kind === 'LINK_DROP' ? '#ef4444' : '#f59e0b';
-      ctx.fillStyle = col + '44'; ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-      const caps = [d.r?'11r':'', d.k?'11k':'', d.v?'11v':''].filter(Boolean).join('/') || 'none';
-      hitList.push({ px, py, r: 14, title: `${d.kind} · MOS ${(d.mos||0).toFixed(1)}`, rows: [
-        ['De → Vers', `${(d.from||'').slice(-5)} → ${(d.to||'').slice(-5)}`], ['Outage', `${d.outageMs} ms (${d.lost} perdus)`],
-        ['RSSI', `${d.rssiBefore} → ${d.rssiAfter} dBm`], ['802.11 r/k/v', caps], ['GPS', fmtGps(d)], ['Local (x,y)', fmtLoc(d)]
-      ]});
-    }
-    if (ly.pins.checked) for (const p of (REPORT.photoPins || [])) {
-      const q = toProj(p), px = sx(q.x), py = sy(q.y);
-      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-      ctx.fillRect(px - 6, py - 6, 12, 12); ctx.strokeRect(px - 6, py - 6, 12, 12);
-      hitList.push({ px, py, r: 14, title: p.thumb ? 'Photo de terrain' : 'Note de terrain', thumb: p.thumb || null, rows: [
-        ['Note', p.note || '--'], ['BSSID / RSSI', `${p.bssid||'--'} (${p.rssi??'--'} dBm)`],
-        ['GPS', fmtGps(p)], ['Local (x,y)', fmtLoc(p)]
-      ]});
-    }
-    if (ly.anchors.checked) for (let i = 0; i < (REPORT.anchors || []).length; i++) {
-      const a = REPORT.anchors[i], q = toProj(a), px = sx(q.x), py = sy(q.y);
-      ctx.fillStyle = '#34d399'; ctx.strokeStyle = '#064e3b'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-      hitList.push({ px, py, r: 14, title: `Ancre GPS #${i + 1}`, rows: [['GPS', fmtGps(a)], ['Local (x,y)', fmtLoc(a)]] });
-    }
+    if (ly.pins.checked) for (const p of (REPORT.photoPins || [])) { const q = toProj(p), px = sx(q.x), py = sy(q.y); ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.fillRect(px-6, py-6, 12, 12); ctx.strokeRect(px-6, py-6, 12, 12); hitList.push({ px, py, r:14, title:p.thumb?'Photo':'Note', thumb:p.thumb||null, rows:[['Note',p.note||'--'],['BSSID/RSSI',`${p.bssid||'--'} (${p.rssi??'--'} dBm)`],['GPS',fmtGps(p)]] }); }
+    if (ly.anchors.checked) for (let i = 0; i < (REPORT.anchors||[]).length; i++) { const a = REPORT.anchors[i], q = toProj(a), px = sx(q.x), py = sy(q.y); ctx.fillStyle = '#34d399'; ctx.strokeStyle = '#064e3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
+    if (ly.drops.checked) for (const d of (REPORT.roamDrops||[])) { const q = toProj(d), px = sx(q.x), py = sy(q.y); ctx.fillStyle = d.kind==='LINK_DROP'?'#ef4444':'#f59e0b'; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI*2); ctx.fill(); }
+    for (const a of simAps) { ctx.fillStyle = a.id===simSelId?'#00e676':'#00e5ff'; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), a.id===simSelId?9:7, 0, Math.PI*2); ctx.fill(); }
   }
 
   function showIns(item) {
     insTitle.textContent = item.title; insBody.textContent = '';
     item.rows.forEach(([k, v]) => { const dt=document.createElement('dt'); dt.textContent=k; const dd=document.createElement('dd'); dd.textContent=v; insBody.appendChild(dt); insBody.appendChild(dd); });
-    if (item.thumb) { insImg.src = item.thumb; insImg.style.display = 'block'; insImg.onclick = () => { lbImg.src = item.thumb; lb.classList.add('open'); }; }
-    else { insImg.style.display = 'none'; insImg.removeAttribute('src'); }
+    if (item.thumb) { insImg.src = item.thumb; insImg.style.display = 'block'; insImg.onclick = () => { lbImg.src = item.thumb; lb.classList.add('open'); }; } else { insImg.style.display = 'none'; insImg.removeAttribute('src'); }
     ins.classList.add('open');
   }
-  lb.onclick = () => lb.classList.remove('open');
-  window.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
-  function dl(name, content, mime) {
-    const url = URL.createObjectURL(new Blob([content], { type: mime }));
-    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 
-  bandSel.addEventListener('change', () => {
-    const v = bandSel.value;
-    ly.g24.checked = v === 'ALL' || v === 'GHZ_2_4';
-    ly.g5.checked = v === 'ALL' || v === 'GHZ_5';
-    ly.g6.checked = v === 'ALL' || v === 'GHZ_6';
-    rebuildHeatmap(); draw();
-  });
-  function syncSimSel() {
-    const a = simAps.find(k => k.id === simSelId); cb('simSelBox').style.display = a ? 'block' : 'none';
-    if (a) { simAzEl.value = a.azimuthDeg || 0; cb('simAzLbl').textContent = `${Math.round(a.azimuthDeg || 0)}°`; }
+  let specSortKey = 'maxRssi', specSortDir = -1;
+  function renderSpectrumTable() {
+    const q = (cb('specSearch').value || '').toLowerCase(), body = cb('specBody'); body.textContent = '';
+    const rows = (REPORT.aps || []).filter(a => !q || `${a.ssid} ${a.bssid} ${a.ouiVendor||''} ${a.security||''} ${a.wifiStandard||''}`.toLowerCase().includes(q));
+    rows.sort((a, b) => { const va = a[specSortKey] ?? '', vb = b[specSortKey] ?? ''; return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * specSortDir; });
+    rows.forEach(ap => {
+      const tr = document.createElement('tr');
+      [`${ap.ssid||'<caché>'}`, ap.bssid, ap.ouiVendor||ap.vendor||'--', ap.wifiStandard||'--', ap.security||'--', `c${ap.ch??'?'} / ${ap.width??'?'}M`, `${ap.maxRssi}`, `${ap.coChannelCount??0}/${ap.adjacentChannelCount??0} (${ap.congestionScore??0})`, `${Number(ap.rangeM||0).toFixed(1)}m`, fmtGps(ap)].forEach(t => { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+      tr.onclick = () => { switchTab('map'); const p = toProj(ap); cam.cx = p.x; cam.cy = p.y; draw(); const h = hitList.find(x => x.ap && x.ap.bssid === ap.bssid); if (h) showIns(h); };
+      body.appendChild(tr);
+    });
   }
+  function renderSpectrumCanvas() {
+    const w = specCv.width = specCv.clientWidth * devicePixelRatio, h = specCv.height = 210 * devicePixelRatio;
+    sctx.fillStyle = isLight ? '#fff' : '#141b24'; sctx.fillRect(0, 0, w, h);
+    const band = cb('specBandSel').value, aps = (REPORT.aps || []).filter(a => a.band === band);
+    const fMin = band === 'GHZ_2_4' ? 2400 : band === 'GHZ_6' ? 5925 : 5150, fMax = band === 'GHZ_2_4' ? 2495 : band === 'GHZ_6' ? 6500 : 5835;
+    sctx.strokeStyle = isLight ? '#cbd5e1' : '#283546'; sctx.beginPath(); sctx.moveTo(24, h - 24); sctx.lineTo(w - 16, h - 24); sctx.stroke();
+    aps.forEach((ap, i) => {
+      const f = ap.frequencyMhz || (band==='GHZ_2_4'?2437:band==='GHZ_6'?6175:5220), bw = ap.width || 20, x0 = 24 + ((f - bw/2 - fMin) / (fMax - fMin)) * (w - 40), x1 = 24 + ((f + bw/2 - fMin) / (fMax - fMin)) * (w - 40), xm = (x0 + x1) / 2;
+      const pk = Math.max(20, (h - 44) * Math.max(0.08, (ap.maxRssi + 95) / 60)), hue = (i * 57) % 360;
+      sctx.strokeStyle = `hsl(${hue},85%,58%)`; sctx.fillStyle = `hsla(${hue},85%,58%,0.18)`; sctx.lineWidth = 2;
+      sctx.beginPath(); sctx.moveTo(x0, h - 24); sctx.quadraticCurveTo(xm, h - 24 - pk * 1.4, x1, h - 24); sctx.closePath(); sctx.fill(); sctx.stroke();
+      sctx.fillStyle = isLight ? '#0a0f14' : '#e6edf6'; sctx.font = `${10 * devicePixelRatio}px ui-monospace,monospace`; sctx.fillText(`c${ap.ch??'?'} ${ap.ssid||ap.bssid.slice(-5)}`, xm - 24, h - 28 - pk * 0.7);
+    });
+  }
+  function renderGallery() {
+    const g = cb('galGrid'); g.textContent = '';
+    const pins = REPORT.photoPins || [];
+    if (!pins.length) { g.textContent = 'Aucune photo ou note enregistrée.'; return; }
+    pins.forEach(p => {
+      const c = document.createElement('div'); c.className = 'gal-card';
+      if (p.thumb) { const img = document.createElement('img'); img.src = p.thumb; img.onclick = () => { lbImg.src = p.thumb; lb.classList.add('open'); }; c.appendChild(img); }
+      const t = document.createElement('div'); t.style.fontWeight = '700'; t.textContent = p.note || 'Point photo'; c.appendChild(t);
+      const m = document.createElement('div'); m.style.fontSize = '11px'; m.style.color = 'var(--mut)'; m.textContent = `${fmtGps(p)} · ${p.rssi??'--'} dBm · ${p.bssid||'--'}`; c.appendChild(m);
+      g.appendChild(c);
+    });
+  }
+  function switchTab(name) {
+    ['map','spec','gal'].forEach(k => { cb('view' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== name); cb('tab' + k[0].toUpperCase() + k.slice(1) + 'Btn').classList.toggle('act', k === name); });
+    if (name === 'spec') { renderSpectrumTable(); renderSpectrumCanvas(); }
+    if (name === 'gal') renderGallery();
+    if (name === 'map') { resize(); draw(); }
+  }
+  function buildGeoJsonOnDemand() {
+    const feats = [];
+    if ((REPORT.path||[]).length) feats.push({ type:'Feature', geometry:{ type:REPORT.path.length>1?'LineString':'Point', coordinates:REPORT.path.length>1?REPORT.path.map(p=>anchored&&p.lon!=null?[p.lon,p.lat]:[p.x,p.y]):(anchored&&REPORT.path[0].lon!=null?[REPORT.path[0].lon,REPORT.path[0].lat]:[REPORT.path[0].x,REPORT.path[0].y]) }, properties:{ kind:'walk_path', sessionId:M.sessionId, crsMode:M.crsMode } });
+    (REPORT.aps||[]).forEach(a => feats.push({ type:'Feature', geometry:{ type:'Point', coordinates:anchored&&a.lon!=null?[a.lon,a.lat]:[a.x,a.y] }, properties:{ kind:'estimated_ap', ...a } }));
+    (REPORT.detectedWalls||[]).forEach(w => feats.push({ type:'Feature', geometry:{ type:'LineString', coordinates:anchored&&w.lon1!=null?[[w.lon1,w.lat1],[w.lon2,w.lat2]]:[[w.x1,w.y1],[w.x2,w.y2]] }, properties:{ kind:'detected_wall', material:w.material, lossDb:w.lossDb, source:w.source } }));
+    (REPORT.photoPins||[]).forEach(p => feats.push({ type:'Feature', geometry:{ type:'Point', coordinates:anchored&&p.lon!=null?[p.lon,p.lat]:[p.x,p.y] }, properties:{ kind:'photo_pin', id:p.id, note:p.note, bssid:p.bssid, rssi:p.rssi } }));
+    return JSON.stringify({ type:'FeatureCollection', crsMode:M.crsMode||'LOCAL_METRIC', features:feats }, null, 2);
+  }
+  function buildMarkdownOnDemand() {
+    const lines = [`# PingLynx RF Audit Report v2.0 — ${M.sessionId||'session'}`, '', `- CRS: ${M.crsMode||'LOCAL_METRIC'} (${M.coordinateSource||'LOCAL_METRIC'})`, `- Distance: ${(M.totalDistanceMeters||0).toFixed(2)} m | Steps: ${M.totalSteps||0} | Samples: ${M.sampleCount||0}`, `- Compliance >= -65 dBm: ${M.coveragePctAt65Dbm??0}%`, '', '## Bornes Wi-Fi', '| BSSID | SSID | OUI | Gen | Security | Band | Ch/W | CCI/ACI | Max dBm | GPS |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | ---: | :--- |'];
+    (REPORT.aps||[]).forEach(a => lines.push(`| ${a.bssid} | ${a.ssid} | ${a.ouiVendor||'--'} | ${a.wifiStandard||'--'} | ${a.security||'--'} | ${a.band} | ${a.ch??'?'}/${a.width??'?'} | ${a.coChannelCount??0}/${a.adjacentChannelCount??0} | ${a.maxRssi} | ${fmtGps(a)} |`));
+    return lines.join('\n');
+  }
+  function buildCsvBornes() {
+    const hdr = 'bssid,ssid,ouiVendor,wifiStandard,security,band,channel,widthMhz,maxRssiDbm,coChannelCount,adjacentChannelCount,congestionScore,lat,lon,localX,localY';
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    return [hdr, ...(REPORT.aps||[]).map(a => [a.bssid,a.ssid,a.ouiVendor,a.wifiStandard,a.security,a.band,a.ch,a.width,a.maxRssi,a.coChannelCount,a.adjacentChannelCount,a.congestionScore,a.lat,a.lon,a.x,a.y].map(esc).join(','))].join('\n');
+  }
+  function dl(name, content, mime) { const u = URL.createObjectURL(new Blob([content], { type:mime })); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
+
+  cb('tabMapBtn').onclick = () => switchTab('map'); cb('tabSpecBtn').onclick = () => switchTab('spec'); cb('tabGalBtn').onclick = () => switchTab('gal');
+  cb('specSearch').oninput = renderSpectrumTable; cb('specBandSel').onchange = renderSpectrumCanvas;
+  document.querySelectorAll('#specTable th[data-sort]').forEach(th => th.onclick = () => { const k = th.dataset.sort; specSortDir = specSortKey === k ? -specSortDir : -1; specSortKey = k; renderSpectrumTable(); });
+  lb.onclick = () => lb.classList.remove('open'); window.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
   let drag = null;
-  cv.addEventListener('pointerdown', e => {
-    const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * devicePixelRatio, my = (e.clientY - r.top) * devicePixelRatio, x = wx(mx), y = wy(my);
-    if (wallTool) { wallDraft = { x1:x, y1:y, x2:x, y2:y, lossDb:parseFloat(simWallMatEl.value)||12 }; cv.setPointerCapture(e.pointerId); return; }
-    const hitAp = simAps.find(a => Math.hypot(sx(a.x) - mx, sy(a.y) - my) <= 14 * devicePixelRatio);
-    if (hitAp) { simSelId = hitAp.id; dragAp = hitAp; syncSimSel(); cv.setPointerCapture(e.pointerId); draw(); return; }
-    drag = { x:e.clientX, y:e.clientY, moved:false }; cv.setPointerCapture(e.pointerId);
-  });
-  cv.addEventListener('pointermove', e => {
-    const r = cv.getBoundingClientRect(), x = wx((e.clientX - r.left) * devicePixelRatio), y = wy((e.clientY - r.top) * devicePixelRatio);
-    coordBox.textContent = anchored ? (g => `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`)(projToGeo(x, y)) : `X ${x.toFixed(2)} m · Y ${y.toFixed(2)} m`;
-    if (wallDraft) { wallDraft.x2 = x; wallDraft.y2 = y; draw(); return; }
-    if (dragAp) { dragAp.x = x; dragAp.y = y; rebuildSimHeatmap(); draw(); return; }
-    if (!drag) return;
-    const dx = (e.clientX - drag.x) * devicePixelRatio, dy = (e.clientY - drag.y) * devicePixelRatio;
-    if (Math.hypot(dx, dy) > 4) drag.moved = true;
-    cam.cx -= dx / cam.ppm; cam.cy += dy / cam.ppm; drag.x = e.clientX; drag.y = e.clientY; draw();
-  });
-  cv.addEventListener('pointerup', e => {
-    if (wallDraft) { if (Math.hypot(wallDraft.x2-wallDraft.x1, wallDraft.y2-wallDraft.y1) >= 0.4) { simWalls.push(wallDraft); rebuildSimHeatmap(); } wallDraft = null; draw(); return; }
-    if (dragAp) { dragAp = null; rebuildSimHeatmap(); draw(); return; }
-    if (drag && !drag.moved) {
-      const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * devicePixelRatio, my = (e.clientY - r.top) * devicePixelRatio;
-      const hit = hitList.slice().reverse().find(h => Math.hypot(h.px - mx, h.py - my) <= h.r);
-      if (hit) showIns(hit); else ins.classList.remove('open');
-    }
-    drag = null;
-  });
-  cb('simAddBtn').onclick = () => { const ap = { id:'vap_'+Date.now(), profileId:simApSel.value, x:cam.cx, y:cam.cy, azimuthDeg:0 }; simAps.push(ap); simSelId = ap.id; if (simModeEl.value==='REAL') simModeEl.value='SIM'; syncSimSel(); rebuildSimHeatmap(); draw(); };
-  cb('simWallBtn').onclick = () => { wallTool = !wallTool; cb('simWallBtn').classList.toggle('act', wallTool); };
-  cb('simResetBtn').onclick = () => { simAps = []; simWalls = []; simSelId = null; simModeEl.value='REAL'; syncSimSel(); rebuildSimHeatmap(); draw(); };
-  cb('simDelAp').onclick = () => { simAps = simAps.filter(a => a.id !== simSelId); simSelId = null; syncSimSel(); rebuildSimHeatmap(); draw(); };
-  simAzEl.oninput = () => { const a = simAps.find(k => k.id === simSelId); if (a) { a.azimuthDeg = parseFloat(simAzEl.value)||0; cb('simAzLbl').textContent = `${Math.round(a.azimuthDeg)}°`; rebuildSimHeatmap(); draw(); } };
-  [simModeEl, simBandEl, simExpEl].forEach(el => el.addEventListener('input', () => { rebuildSimHeatmap(); draw(); }));
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * devicePixelRatio, my = (e.clientY - r.top) * devicePixelRatio; if (wallTool) { wallDraft = { x1:wx(mx), y1:wy(my), x2:wx(mx), y2:wy(my), lossDb:parseFloat(simWallMatEl.value)||12 }; return; } drag = { x:e.clientX, y:e.clientY, moved:false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(), x = wx((e.clientX - r.left) * devicePixelRatio), y = wy((e.clientY - r.top) * devicePixelRatio); coordBox.textContent = anchored ? (g => `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`)(projToGeo(x, y)) : `X ${x.toFixed(2)} m · Y ${y.toFixed(2)} m`; if (wallDraft) { wallDraft.x2 = x; wallDraft.y2 = y; draw(); return; } if (!drag) return; const dx = (e.clientX - drag.x) * devicePixelRatio, dy = (e.clientY - drag.y) * devicePixelRatio; if (Math.hypot(dx, dy) > 4) drag.moved = true; cam.cx -= dx / cam.ppm; cam.cy += dy / cam.ppm; drag.x = e.clientX; drag.y = e.clientY; draw(); });
+  cv.addEventListener('pointerup', e => { if (wallDraft) { if (Math.hypot(wallDraft.x2-wallDraft.x1, wallDraft.y2-wallDraft.y1) >= 0.4) { simWalls.push(wallDraft); rebuildSimHeatmap(); } wallDraft = null; draw(); return; } if (drag && !drag.moved) { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * devicePixelRatio, my = (e.clientY - r.top) * devicePixelRatio; const hit = hitList.slice().reverse().find(h => Math.hypot(h.px - mx, h.py - my) <= h.r); if (hit) showIns(hit); else ins.classList.remove('open'); } drag = null; });
   cv.addEventListener('wheel', e => { e.preventDefault(); cam.ppm = Math.max(1.5, Math.min(200, cam.ppm * (e.deltaY < 0 ? 1.18 : 0.85))); draw(); }, { passive:false });
+  cb('simAddBtn').onclick = () => { const ap = { id:'vap_'+Date.now(), profileId:simApSel.value, x:cam.cx, y:cam.cy, azimuthDeg:0 }; simAps.push(ap); simSelId = ap.id; if (simModeEl.value==='REAL') simModeEl.value='SIM'; rebuildSimHeatmap(); draw(); };
+  cb('simSeedBtn').onclick = () => { simAps = (REPORT.aps||[]).slice(0,24).map((a,i)=>({ id:'seed_'+i, profileId:simCat[0].id, x:a.x||0, y:a.y||0, azimuthDeg:0 })); if (simModeEl.value==='REAL') simModeEl.value='SIM'; rebuildSimHeatmap(); draw(); };
+  cb('simWallBtn').onclick = () => { wallTool = !wallTool; cb('simWallBtn').classList.toggle('act', wallTool); };
+  cb('simResetBtn').onclick = () => { simAps = []; simWalls = (REPORT.detectedWalls||[]).map(w=>({...w})); simSelId = null; simModeEl.value='REAL'; rebuildSimHeatmap(); draw(); };
+  cb('simDelAp').onclick = () => { simAps = simAps.filter(a => a.id !== simSelId); simSelId = null; rebuildSimHeatmap(); draw(); };
+  [simModeEl, simBandEl, simExpEl].forEach(el => el.addEventListener('input', () => { rebuildSimHeatmap(); draw(); }));
+  bandSel.addEventListener('change', () => { const v = bandSel.value; ly.g24.checked = v==='ALL'||v==='GHZ_2_4'; ly.g5.checked = v==='ALL'||v==='GHZ_5'; ly.g6.checked = v==='ALL'||v==='GHZ_6'; rebuildHeatmap(); draw(); });
   cb('themeBtn').onclick = () => { isLight = !isLight; document.body.classList.toggle('light', isLight); cb('themeBtn').textContent = isLight ? 'Sombre' : 'Clair'; draw(); };
-  cb('zIn').onclick = () => { cam.ppm = Math.min(200, cam.ppm * 1.25); draw(); };
-  cb('zOut').onclick = () => { cam.ppm = Math.max(1.5, cam.ppm * 0.8); draw(); };
-  cb('fitBtn').onclick = () => { fitView(); draw(); };
-  cb('insClose').onclick = () => ins.classList.remove('open');
+  cb('zIn').onclick = () => { cam.ppm = Math.min(200, cam.ppm * 1.25); draw(); }; cb('zOut').onclick = () => { cam.ppm = Math.max(1.5, cam.ppm * 0.8); draw(); };
+  cb('fitBtn').onclick = () => { fitView(); draw(); }; cb('insClose').onclick = () => ins.classList.remove('open');
   const sid = M.sessionId || 'pinglynx';
-  cb('dlJsonBtn').onclick = () => dl(`${sid}.json`, DL.structuredJson || JSON.stringify(REPORT, null, 2), 'application/json');
-  cb('dlMdBtn').onclick = () => dl(`${sid}.md`, DL.markdown || `# ${sid}\n`, 'text/markdown');
-  cb('dlGeoBtn').onclick = () => dl(`${sid}.geojson`, JSON.stringify(DL.geoJson || REPORT, null, 2), 'application/geo+json');
+  cb('dlJsonBtn').onclick = () => dl(`${sid}.json`, JSON.stringify(REPORT, null, 2), 'application/json');
+  cb('dlMdBtn').onclick = () => dl(`${sid}.md`, buildMarkdownOnDemand(), 'text/markdown');
+  cb('dlGeoBtn').onclick = () => dl(`${sid}.geojson`, buildGeoJsonOnDemand(), 'application/geo+json');
+  cb('dlCsvBtn').onclick = () => dl(`${sid}_bornes.csv`, buildCsvBornes(), 'text/csv');
   [ssidSel, osmMode, ...Object.values(ly)].forEach(el => el.addEventListener('change', () => { rebuildHeatmap(); draw(); }));
   const resize = () => { cv.width = cv.clientWidth * devicePixelRatio; cv.height = cv.clientHeight * devicePixelRatio; draw(); };
-  window.addEventListener('resize', resize);
-  resize(); fitView(); rebuildHeatmap(); rebuildSimHeatmap(); draw();
+  window.addEventListener('resize', resize); resize(); fitView(); rebuildHeatmap(); rebuildSimHeatmap(); draw();
 })();
 </script>
 </body>

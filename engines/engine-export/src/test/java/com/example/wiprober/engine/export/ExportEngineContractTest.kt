@@ -114,7 +114,7 @@ class ExportEngineContractTest {
         )
         val input = StructuredReportInput("sess-1", listOf(sample))
         val structured = StructuredReportExporter().export(input)
-        assertTrue(structured.json.contains("\"schemaVersion\": \"1.0\""))
+        assertTrue(structured.json.contains("\"schemaVersion\": \"2.0\""))
         assertTrue(structured.markdown.contains("# PingLynx RF Audit Report"))
 
         val tmp = Files.createTempDirectory("pinglynx-m6-zip-test").toFile()

@@ -50,3 +50,4 @@ local.properties
 graphify-out/
 .idea/
 Debug/
+.agent/reports/

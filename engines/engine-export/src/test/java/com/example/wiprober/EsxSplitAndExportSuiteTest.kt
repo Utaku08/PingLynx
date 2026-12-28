@@ -229,7 +229,7 @@ class EsxSplitAndExportSuiteTest {
         val settings = MapperSettings(enabledExportFormats = setOf(ExportFormat.JSON, ExportFormat.MARKDOWN, ExportFormat.GEOJSON, ExportFormat.HTML))
         val reportInput = StructuredReportInput("sess-m6", listOf(sample), settings = settings, generatedAtMs = 1_700_000_000_000L)
         val structured = StructuredReportExporter().export(reportInput)
-        assertTrue(structured.json.contains("\"schemaVersion\": \"1.0\""))
+        assertTrue(structured.json.contains("\"schemaVersion\": \"2.0\""))
         assertTrue(structured.markdown.contains("# PingLynx RF Audit Report"))
 
         val template = "<!doctype html><script>window.DATA=${InteractiveMapExporter.DATA_PLACEHOLDER};</script>"
@@ -270,7 +270,7 @@ class EsxSplitAndExportSuiteTest {
             )
             assertTrue(zipRes.localFile?.isFile == true && zipRes.sizeBytes > 0L)
             ZipFile(zipRes.localFile).use { zf ->
-                assertNotNull(zf.getEntry("manifest.json"))
+                assertNotNull(zf.getEntry("project-manifest.json"))
                 assertNotNull(zf.getEntry("floors/00_Floor_1/survey.json"))
                 assertNotNull(zf.getEntry("floors/00_Floor_1/report.md"))
                 assertNotNull(zf.getEntry("floors/00_Floor_1/map.geojson"))
@@ -294,7 +294,7 @@ class EsxSplitAndExportSuiteTest {
         val field = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }
         val unsafe = field.get(null)
         val alloc = unsafeClass.getMethod("allocateInstance", Class::class.java)
-        val ctx = alloc.invoke(unsafe, android.content.Context::class.java) as android.content.Context
+        val ctx = alloc.invoke(unsafe, android.content.ContextWrapper::class.java) as android.content.Context
         return EsxSurveyTrackStore(ctx, gson) { UUID.randomUUID().toString() }
     }
 

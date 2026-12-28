@@ -104,14 +104,20 @@ class MultiFloorZipBundler(
                     val structured = structuredExporter.export(repIn)
                     if (putBytes("$dir/survey.json", structured.json.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/survey.json"
                     if (putBytes("$dir/report.md", structured.markdown.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/report.md"
-                    val mapRes = mapExporter.export(MapExportInput(
+                    val mapInput = MapExportInput(
                         sessionId = repIn.sessionId, samples = repIn.samples, anchors = repIn.anchors, summary = repIn.summary,
                         idwConfig = repIn.idwConfig, locatorConfig = repIn.locatorConfig, generatedAtMs = repIn.generatedAtMs,
                         settings = repIn.settings, roamingEvents = repIn.roamingEvents, preflight = repIn.preflight,
                         vendorLookup = repIn.vendorLookup, precomputedStructured = structured, photoPins = slice.photoPins
-                    ), slice.templateHtml.orEmpty())
-                    if (putBytes("$dir/map.geojson", mapRes.geoJson.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/map.geojson"
-                    if (!slice.templateHtml.isNullOrBlank() && putBytes("$dir/map.html", mapRes.html.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/map.html"
+                    )
+                    if (!slice.templateHtml.isNullOrBlank()) {
+                        val mapRes = mapExporter.export(mapInput, slice.templateHtml)
+                        if (putBytes("$dir/map.geojson", mapRes.geoJson.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/map.geojson"
+                        if (putBytes("$dir/map.html", mapRes.html.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/map.html"
+                    } else {
+                        val geoJson = mapExporter.buildGeoJson(mapInput)
+                        if (putBytes("$dir/map.geojson", geoJson.toByteArray(StandardCharsets.UTF_8))) filesWritten += "$dir/map.geojson"
+                    }
                 }
                 if (input.includePerFloorPdf && slice.pdfInput != null) {
                     val pdfBytes = runCatching { auditPdfExporter.exportToBytes(slice.pdfInput).bytes }.getOrNull()

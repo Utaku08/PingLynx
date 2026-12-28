@@ -246,10 +246,10 @@ data class EsxWifiAdapterInformation(
     @SerializedName("name") val name: String, // Сюда мы запишем имя телефона
     @SerializedName("mac") val mac: String = "02:00:00:00:00:00", // Android 10+ скрывает реальный MAC, ставим заглушку
     @SerializedName("vendor") val vendor: String = "Android System",
-    @SerializedName("driverVersion") val driverVersion: String = android.os.Build.VERSION.RELEASE,
+    @SerializedName("driverVersion") val driverVersion: String = android.os.Build.VERSION.RELEASE ?: "Android",
     @SerializedName("driverDate") val driverDate: String = SimpleDateFormat("MM-dd-yyyy", Locale.US).format(Date()),
     @SerializedName("driverFiles") val driverFiles: String = "wlan",
-    @SerializedName("revision") val revision: String = android.os.Build.BOARD
+    @SerializedName("revision") val revision: String = android.os.Build.BOARD ?: "unknown"
 )
 
 // ----------- Файл: pictureNotes.json -----------
