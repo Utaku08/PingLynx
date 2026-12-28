@@ -1,6 +1,9 @@
 package io.pinglynx.feature.analyzer
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.example.wiprober.core.engine.EngineState
+import com.example.wiprober.core.ui.SafeFeatureHost
 import com.example.wiprober.engine.radio.BandChannelReport
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.RfBand
@@ -107,6 +110,7 @@ data class AnalyzerNavigationCallbacks(
     val onBack: () -> Unit = {},
     val onOpenWifiMonitor: () -> Unit = {},
     val onToggleFloatingHud: () -> Unit = {},
+    val onOpenOverlaySettings: () -> Unit = {},
     val onOpenSettings: () -> Unit = {}
 )
 
@@ -126,10 +130,44 @@ data class AnalyzerUiState(
     val bleSnapshot: BleScanSnapshot? = null,
     val isRefreshing: Boolean = false,
     val refreshCount: Int = 0,
+    val floatingHudRunning: Boolean = false,
+    val overlayPermissionGranted: Boolean = true,
     val degradedState: EngineState.Degraded? = null,
     val tabDegraded: Map<AnalyzerTab, EngineState.Degraded> = emptyMap()
 ) {
     companion object {
         val DEFAULT_BANDS: Set<RfBand> = setOf(RfBand.GHZ_2_4, RfBand.GHZ_5, RfBand.GHZ_6)
+    }
+}
+
+/** Safe route wrapper isolating Analyzer rendering inside [SafeFeatureHost]. */
+@Composable
+fun AnalyzerRoute(
+    state: AnalyzerUiState,
+    callbacks: AnalyzerNavigationCallbacks = AnalyzerNavigationCallbacks(),
+    unifiLabels: Map<String, String> = emptyMap(),
+    onTabSelected: (AnalyzerTab) -> Unit = {},
+    onToggleBand: (RfBand) -> Unit = {},
+    onSpectrumBandSelected: (RfBand) -> Unit = {},
+    onCycleSort: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    SafeFeatureHost(
+        featureId = "feature-analyzer",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = onRefresh,
+        modifier = modifier
+    ) {
+        AnalyzerScreen(
+            state = state,
+            callbacks = callbacks,
+            unifiLabels = unifiLabels,
+            onTabSelected = onTabSelected,
+            onToggleBand = onToggleBand,
+            onSpectrumBandSelected = onSpectrumBandSelected,
+            onCycleSort = onCycleSort,
+            onRefresh = onRefresh
+        )
     }
 }
