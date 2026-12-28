@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.wiprober.engine.ai.SmartDiagnoseReport
 import com.example.wiprober.engine.network.LanDiscoveryParsers
 import com.example.wiprober.engine.predictive.ApCatalog
@@ -19,7 +23,9 @@ import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
 import com.example.wiprober.ui.features.analyzer.AnalyzerUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
 import com.example.wiprober.ui.features.privacy.PrivacyShieldScreen
-import com.example.wiprober.ui.features.settings.PingLynxSpeedtestSheet
+import io.pinglynx.feature.speedtest.SpeedtestNavigationCallbacks
+import io.pinglynx.feature.speedtest.SpeedtestRoute
+import io.pinglynx.feature.speedtest.SpeedtestViewModel
 
 /**
  * Compile-time exhaustive dispatcher mapping every [ToolRoute] (24/24) to its live Compose screen.
@@ -100,12 +106,44 @@ fun ToolRouteHost(
             )
         }
         ToolRoute.Speedtest -> {
-            Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                PingLynxSpeedtestSheet(
-                    settings = settings,
+            val context = LocalContext.current
+            val speedtestVm: SpeedtestViewModel = viewModel(
+                key = "speedtest_tool",
+                factory = SpeedtestViewModel.factory(
+                    context = context,
+                    initialSettings = settings,
                     ssid = activeSsid,
-                    bssid = activeBssid,
-                    onDismiss = onBack
+                    bssid = activeBssid
+                )
+            )
+            val speedtestState by speedtestVm.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(settings, activeSsid, activeBssid) {
+                speedtestVm.updateContext(settings, activeSsid, activeBssid)
+            }
+            val shareText: (String) -> Unit = { text ->
+                val share = Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    },
+                    "Partager Speedtest PingLynx"
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                onLaunchIntent(share)
+            }
+            Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                SpeedtestRoute(
+                    state = speedtestState,
+                    callbacks = SpeedtestNavigationCallbacks(
+                        onDismiss = { speedtestVm.cancelTest(); onBack() },
+                        onShareText = shareText
+                    ),
+                    onSelectMode = speedtestVm::selectMode,
+                    onLanHostChange = speedtestVm::updateLanHost,
+                    onStart = speedtestVm::startTest,
+                    onCancel = speedtestVm::cancelTest,
+                    onShare = { rec -> shareText(speedtestVm.formatShareText(rec)) },
+                    onDeleteHistory = speedtestVm::deleteHistoryItem,
+                    onRetry = speedtestVm::startTest
                 )
             }
         }

@@ -58,7 +58,9 @@ import com.example.wiprober.ui.features.mapper.*
 import com.example.wiprober.ui.features.projects.EsxProjectsScreen
 import com.example.wiprober.ui.features.projects.EsxProjectsUiState
 import com.example.wiprober.ui.features.projects.PendingNewProjectPlan
-import com.example.wiprober.ui.features.settings.PingLynxSpeedtestSheet
+import io.pinglynx.feature.speedtest.SpeedtestNavigationCallbacks
+import io.pinglynx.feature.speedtest.SpeedtestRoute
+import io.pinglynx.feature.speedtest.SpeedtestViewModel
 import kotlinx.coroutines.launch
 import com.example.wiprober.ui.features.tools.ToolRoute
 import com.example.wiprober.ui.features.tools.ToolRouteHost
@@ -411,12 +413,54 @@ fun PingLynxAppShell(
     }
 
     if (showPreflight) PreflightFixerSheet(preflightReport, preflightFeedback, onRefreshPreflight, onDisableThrottle, onRequestPermissions, onLaunchIntent) { showPreflight = false }
-    if (showSpeedtest) PingLynxSpeedtestSheet(
-        settings = settingsState.settings,
-        ssid = statusState.snapshot?.activeLink?.ssid.orEmpty(),
-        bssid = statusState.snapshot?.activeLink?.bssid.orEmpty(),
-        onDismiss = { showSpeedtest = false }
-    )
+    if (showSpeedtest) {
+        val activeSsid = statusState.snapshot?.activeLink?.ssid.orEmpty()
+        val activeBssid = statusState.snapshot?.activeLink?.bssid.orEmpty()
+        val speedtestVm: SpeedtestViewModel = viewModel(
+            key = "speedtest_sheet",
+            factory = SpeedtestViewModel.factory(
+                context = context,
+                initialSettings = settingsState.settings,
+                ssid = activeSsid,
+                bssid = activeBssid
+            )
+        )
+        val speedtestState by speedtestVm.uiState.collectAsStateWithLifecycle()
+        LaunchedEffect(settingsState.settings, activeSsid, activeBssid) {
+            speedtestVm.updateContext(settingsState.settings, activeSsid, activeBssid)
+        }
+        val shareText: (String) -> Unit = { text ->
+            val share = Intent.createChooser(
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                },
+                "Partager Speedtest PingLynx"
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            onLaunchIntent(share)
+        }
+        ModalBottomSheet(onDismissRequest = { speedtestVm.cancelTest(); showSpeedtest = false }) {
+            SpeedtestRoute(
+                state = speedtestState,
+                callbacks = SpeedtestNavigationCallbacks(
+                    onDismiss = { speedtestVm.cancelTest(); showSpeedtest = false },
+                    onShareText = shareText,
+                    onOpenSettings = {
+                        speedtestVm.cancelTest()
+                        showSpeedtest = false
+                        currentRoute = PingLynxRoute.Settings
+                    }
+                ),
+                onSelectMode = speedtestVm::selectMode,
+                onLanHostChange = speedtestVm::updateLanHost,
+                onStart = speedtestVm::startTest,
+                onCancel = speedtestVm::cancelTest,
+                onShare = { rec -> shareText(speedtestVm.formatShareText(rec)) },
+                onDeleteHistory = speedtestVm::deleteHistoryItem,
+                onRetry = speedtestVm::startTest
+            )
+        }
+    }
     if (showExportBundle) ExportBundleSheet(
         state = mapperState, onToggleFormat = mapperCallbacks.onToggleExportFormat, onRequestSafFolder = mapperCallbacks.onRequestSafFolder,
         onConfirmBundleExport = { sel -> showExportBundle = false; if (onConfirmBundleExport != null) onConfirmBundleExport(sel) else mapperCallbacks.onConfirmExport() },

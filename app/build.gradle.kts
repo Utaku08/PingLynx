@@ -137,6 +137,7 @@ dependencies {
     implementation(project(":features:feature-mapper"))
     implementation(project(":features:feature-settings"))
     implementation(project(":features:feature-dashboard"))
+    implementation(project(":features:feature-speedtest"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
