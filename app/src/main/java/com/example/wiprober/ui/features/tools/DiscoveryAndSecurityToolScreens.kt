@@ -26,11 +26,6 @@ import com.example.wiprober.engine.integrations.*
 import com.example.wiprober.engine.network.*
 import com.example.wiprober.mapper.engine.LanDiscoveryProtocol
 import com.example.wiprober.mapper.engine.MapperSettings
-import com.example.wiprober.mapper.engine.RfBand
-import com.example.wiprober.mapper.engine.radio.ScannedAp
-import com.example.wiprober.ui.analyzer.AnalyzerAppAdapters
-import io.pinglynx.feature.analyzer.AnalyzerSecurityAuditCard
-import io.pinglynx.feature.analyzer.ChannelStarBadgesRow
 import com.example.wiprober.ui.theme.MonoNumericStyle
 import com.example.wiprober.ui.theme.PingLynxThemeTokens
 import kotlinx.coroutines.Dispatchers
@@ -272,37 +267,6 @@ fun MacOuiToolScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun RfSecurityAuditToolScreen(
-    aps: List<ScannedAp> = emptyList(),
-    spectrumBand: RfBand = RfBand.GHZ_2_4,
-    onSelectBand: (RfBand) -> Unit = {},
-    onBack: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-    val auditSummary = remember(aps) { AnalyzerAppAdapters.auditToSummary(aps) }
-    val bandReport = remember(aps, spectrumBand) { AnalyzerAppAdapters.rateSpectrumBand(spectrumBand, aps) }
-
-    Column(modifier.fillMaxSize().background(cs.background)) {
-        ToolTopBar("Audit Sécurité RF", onBack = onBack)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Text("${aps.size} point(s) d'accès analysé(s) passivement", style = MonoNumericStyle.copy(fontSize = 11.sp), color = cs.onSurfaceVariant)
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(RfBand.GHZ_2_4 to "2.4 GHz", RfBand.GHZ_5 to "5 GHz", RfBand.GHZ_6 to "6 GHz").forEach { (b, lbl) ->
-                        FilterChip(spectrumBand == b, { onSelectBand(b) }, { Text(lbl) })
-                    }
-                }
-            }
-            item { ChannelStarBadgesRow(bandReport) }
-            item { AnalyzerSecurityAuditCard(auditSummary) }
         }
     }
 }

@@ -7,14 +7,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.wiprober.ui.privacy.PrivacyAppAdapters
+import io.pinglynx.feature.privacy.PrivacyAuditBand
+import io.pinglynx.feature.privacy.PrivacyNavigationCallbacks
+import io.pinglynx.feature.privacy.PrivacyRoute
+import io.pinglynx.feature.privacy.PrivacyViewModel
+import io.pinglynx.feature.privacy.RfSecurityAuditRoute
 import com.example.wiprober.engine.ai.SmartDiagnoseReport
 import com.example.wiprober.engine.network.LanDiscoveryParsers
 import com.example.wiprober.engine.predictive.ApCatalog
@@ -23,7 +31,6 @@ import com.example.wiprober.mapper.engine.RfBand
 import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
 import io.pinglynx.feature.analyzer.AnalyzerUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
-import com.example.wiprober.ui.features.privacy.PrivacyShieldScreen
 import com.example.wiprober.ui.netdiag.NetDiagAppAdapters
 import io.pinglynx.feature.netdiag.AutomationsRoute
 import io.pinglynx.feature.netdiag.DnsRdapRoute
@@ -238,17 +245,49 @@ fun ToolRouteHost(
                 )
             }
         }
-        ToolRoute.PrivacyShield -> PrivacyShieldScreen(
-            activeCidr = discoveryState.cidr,
-            onBack = onBack
-        )
-        ToolRoute.RfSecurityAudit -> RfSecurityAuditToolScreen(
-            aps = analyzerState.wifiSnapshot?.accessPoints.orEmpty(),
-            spectrumBand = analyzerState.spectrumBand,
-            onSelectBand = onAnalyzerSpectrumBand,
-            onBack = onBack,
-            modifier = modifier
-        )
+        ToolRoute.PrivacyShield -> {
+            val lifecycleOwner = LocalLifecycleOwner.current
+            val latestAps by rememberUpdatedState(analyzerState.wifiSnapshot?.accessPoints.orEmpty())
+            val privacyDeps = remember(context, lifecycleOwner) {
+                PrivacyAppAdapters.createDependencies(context, lifecycleOwner) { latestAps }
+            }
+            val privacyVm: PrivacyViewModel = viewModel(
+                key = "tool_privacy_shield",
+                factory = PrivacyViewModel.factory(privacyDeps, discoveryState.cidr)
+            )
+            DisposableEffect(privacyVm) {
+                onDispose { privacyVm.stop() }
+            }
+            PrivacyRoute(
+                viewModel = privacyVm,
+                navigation = PrivacyNavigationCallbacks(onBack = onBack),
+                onRemediation = { action -> PrivacyAppAdapters.handleRemediation(context, action) },
+                modifier = modifier
+            )
+        }
+        ToolRoute.RfSecurityAudit -> {
+            val lifecycleOwner = LocalLifecycleOwner.current
+            val latestAps by rememberUpdatedState(analyzerState.wifiSnapshot?.accessPoints.orEmpty())
+            val privacyDeps = remember(context, lifecycleOwner) {
+                PrivacyAppAdapters.createDependencies(context, lifecycleOwner) { latestAps }
+            }
+            val privacyVm: PrivacyViewModel = viewModel(
+                key = "tool_rf_audit",
+                factory = PrivacyViewModel.factory(privacyDeps, discoveryState.cidr)
+            )
+            LaunchedEffect(privacyVm) {
+                privacyVm.runRfAudit(PrivacyAuditBand.ALL)
+            }
+            DisposableEffect(privacyVm) {
+                onDispose { privacyVm.stop() }
+            }
+            RfSecurityAuditRoute(
+                viewModel = privacyVm,
+                navigation = PrivacyNavigationCallbacks(onBack = onBack),
+                onRemediation = { action -> PrivacyAppAdapters.handleRemediation(context, action) },
+                modifier = modifier
+            )
+        }
         ToolRoute.WifiVault -> WifiVaultScreen(
             onBack = onBack,
             modifier = modifier

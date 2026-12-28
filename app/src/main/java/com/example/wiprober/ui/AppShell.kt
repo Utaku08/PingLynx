@@ -53,7 +53,10 @@ import io.pinglynx.feature.dashboard.StatusDashboardUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
 import com.example.wiprober.ui.features.discovery.Topology3DCanvas
 import com.example.wiprober.ui.features.guard.NetworkGuardScreen
-import com.example.wiprober.ui.features.privacy.PrivacyShieldScreen
+import com.example.wiprober.ui.privacy.PrivacyAppAdapters
+import io.pinglynx.feature.privacy.PrivacyNavigationCallbacks
+import io.pinglynx.feature.privacy.PrivacyRoute
+import io.pinglynx.feature.privacy.PrivacyViewModel
 import com.example.wiprober.ui.features.mapper.*
 import io.pinglynx.feature.projects.ProjectsRoute
 import io.pinglynx.feature.projects.ProjectsUiState
@@ -311,10 +314,30 @@ fun PingLynxAppShell(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                PingLynxRoute.PrivacyShield -> PrivacyShieldScreen(
-                    activeCidr = discoveryState.cidr,
-                    onBack = { currentRoute = lastTab.route }
-                )
+                PingLynxRoute.PrivacyShield -> {
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    val latestAps by rememberUpdatedState(analyzerState.wifiSnapshot?.accessPoints.orEmpty())
+                    val privacyDeps = remember(context, lifecycleOwner) {
+                        PrivacyAppAdapters.createDependencies(context, lifecycleOwner) { latestAps }
+                    }
+                    val privacyVm: PrivacyViewModel = viewModel(
+                        key = "privacy_shield",
+                        factory = PrivacyViewModel.factory(privacyDeps, discoveryState.cidr)
+                    )
+                    DisposableEffect(privacyVm) {
+                        onDispose { privacyVm.stop() }
+                    }
+                    PrivacyRoute(
+                        viewModel = privacyVm,
+                        navigation = PrivacyNavigationCallbacks(
+                            onBack = { currentRoute = lastTab.route },
+                            onOpenRfAudit = { currentRoute = PingLynxRoute.Tool(ToolRoute.RfSecurityAudit) }
+                        ),
+                        onRemediation = { action ->
+                            PrivacyAppAdapters.handleRemediation(context, action, onRequestPermissions)
+                        }
+                    )
+                }
                 PingLynxRoute.SmartDiagnose -> SmartDiagnoseScreen(
                     report = smartDiagReport,
                     isScanning = smartDiagRunning,
