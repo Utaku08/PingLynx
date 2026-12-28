@@ -36,4 +36,5 @@ include(
     ":engines:engine-export",
     ":engines:engine-ai",
     ":features:feature-mapper",
+    ":features:feature-settings",
 )
