@@ -17,10 +17,10 @@ import com.example.wiprober.mapper.engine.tracking.TrackingFallbackReason
 import com.example.wiprober.mapper.engine.tracking.TrackingFusionStateMachine
 import com.example.wiprober.mapper.engine.tracking.TrackingSource
 import com.example.wiprober.mapper.engine.tracking.TrackingStatus
-import com.example.wiprober.ui.features.tools.ToolDestination
-import com.example.wiprober.ui.features.tools.ToolRoute
-import com.example.wiprober.ui.features.tools.ToolsHubCatalog
-import com.example.wiprober.ui.features.tools.toDefaultRoute
+import com.example.wiprober.ui.sysadmin.ToolRoute
+import com.example.wiprober.ui.sysadmin.toToolRoute
+import io.pinglynx.feature.sysadmin.SysadminToolId
+import io.pinglynx.feature.sysadmin.SysadminToolsCatalog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +31,7 @@ import kotlin.math.hypot
 
 /**
  * Phase 15 regression suite:
- * - Verifies 24/24 [ToolsHubCatalog] items resolve to unique, non-null [ToolRoute] destinations.
+ * - Verifies 24/24 [SysadminToolsCatalog] items resolve to unique, non-null [ToolRoute] destinations.
  * - Verifies 3-tier tracking fallback (`ARCore -> NativeVio -> PDR`), C0 continuity, and [TrackingStatus] labels.
  * - Verifies [MapperSettingsRepository] presets and full P9/P12/P13 JSON codec round-trip persistence.
  */
@@ -39,25 +39,25 @@ class Phase15WiringAndArCoreTest {
 
     @Test
     fun all24ToolsHubDestinationsResolveToDistinctNonNullRoutes() {
-        assertEquals(24, ToolDestination.entries.size)
-        assertEquals(24, ToolsHubCatalog.ITEMS.size)
+        assertEquals(24, SysadminToolId.entries.size)
+        assertEquals(24, SysadminToolsCatalog.ITEMS.size)
 
-        val catalogDestinations = ToolsHubCatalog.ITEMS.map { it.destination }.toSet()
-        assertEquals(ToolDestination.entries.toSet(), catalogDestinations)
+        val catalogIds = SysadminToolsCatalog.ITEMS.map { it.id }.toSet()
+        assertEquals(SysadminToolId.entries.toSet(), catalogIds)
 
-        val resolvedRoutes = ToolDestination.entries.map { dest ->
-            val route = dest.toDefaultRoute(defaultHost = "192.168.1.1")
-            assertNotNull("Route must not be null for $dest", route)
+        val resolvedRoutes = SysadminToolId.entries.map { id ->
+            val route = id.toToolRoute(defaultHost = "192.168.1.1")
+            assertNotNull("Route must not be null for $id", route)
             route::class
         }
-        assertEquals("Every ToolDestination must map to a unique ToolRoute class", 24, resolvedRoutes.toSet().size)
+        assertEquals("Every SysadminToolId must map to a unique ToolRoute class", 24, resolvedRoutes.toSet().size)
 
         // Spot-check default host forwarding on parameterized network routes.
-        assertEquals("192.168.1.1", (ToolDestination.PORT_SCANNER.toDefaultRoute("192.168.1.1") as ToolRoute.PortScanner).initialHost)
-        assertEquals("192.168.1.1", (ToolDestination.SNMP_MIB.toDefaultRoute("192.168.1.1") as ToolRoute.SnmpMib).initialHost)
-        assertEquals("192.168.1.1", (ToolDestination.SSH_TERMINAL.toDefaultRoute("192.168.1.1") as ToolRoute.SshTerminal).initialHost)
-        assertEquals("192.168.1.1", (ToolDestination.PING.toDefaultRoute("192.168.1.1") as ToolRoute.Ping).initialHost)
-        assertEquals("192.168.1.1", (ToolDestination.TRACEROUTE.toDefaultRoute("192.168.1.1") as ToolRoute.Traceroute).initialHost)
+        assertEquals("192.168.1.1", (SysadminToolId.PORT_SCANNER.toToolRoute("192.168.1.1") as ToolRoute.PortScanner).initialHost)
+        assertEquals("192.168.1.1", (SysadminToolId.SNMP_MIB.toToolRoute("192.168.1.1") as ToolRoute.SnmpMib).initialHost)
+        assertEquals("192.168.1.1", (SysadminToolId.SSH_TERMINAL.toToolRoute("192.168.1.1") as ToolRoute.SshTerminal).initialHost)
+        assertEquals("192.168.1.1", (SysadminToolId.PING.toToolRoute("192.168.1.1") as ToolRoute.Ping).initialHost)
+        assertEquals("192.168.1.1", (SysadminToolId.TRACEROUTE.toToolRoute("192.168.1.1") as ToolRoute.Traceroute).initialHost)
     }
 
     @Test

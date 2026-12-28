@@ -44,6 +44,9 @@ import com.example.wiprober.ui.features.mapper.MapperViewModel
 import com.example.wiprober.ui.projects.ProjectsAppAdapters
 import io.pinglynx.feature.projects.ProjectsEvent
 import io.pinglynx.feature.projects.ProjectsViewModel
+import com.example.wiprober.ui.sysadmin.SysadminAppAdapters
+import io.pinglynx.feature.sysadmin.SysadminSessionViewModel
+import io.pinglynx.feature.sysadmin.SysadminUtilitiesViewModel
 import com.example.wiprober.ui.theme.PingLynxTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -66,6 +69,15 @@ class MainActivity : ComponentActivity() {
     private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
     private val esxProjectsVm: ProjectsViewModel by viewModels {
         ProjectsViewModel.factory(ProjectsAppAdapters.createDependencies(applicationContext))
+    }
+    private val sysadminDeps by lazy {
+        SysadminAppAdapters.createDependencies(applicationContext) { settingsVm.state.value.settings }
+    }
+    private val sysadminSessionVm: SysadminSessionViewModel by viewModels {
+        SysadminSessionViewModel.factory(sysadminDeps)
+    }
+    private val sysadminUtilitiesVm: SysadminUtilitiesViewModel by viewModels {
+        SysadminUtilitiesViewModel.factory(sysadminDeps)
     }
     private val settingsVm: SettingsViewModel by viewModels {
         SettingsViewModel.Factory(
@@ -222,6 +234,8 @@ class MainActivity : ComponentActivity() {
                     onDisableThrottle = ::disableWifiThrottlingOneClick,
                     onRequestPermissions = { perms -> permissionLauncher.launch(perms) },
                     onLaunchIntent = ::safeStart,
+                    sysadminSessionVm = sysadminSessionVm,
+                    sysadminUtilitiesVm = sysadminUtilitiesVm,
                     onAnalyzerTab = analyzerVm::selectTab,
                     onAnalyzerToggleBand = analyzerVm::toggleBand,
                     onAnalyzerSpectrumBand = analyzerVm::selectSpectrumBand,

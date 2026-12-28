@@ -143,6 +143,7 @@ dependencies {
     implementation(project(":features:feature-projects-esx"))
     implementation(project(":features:feature-privacy-shield"))
     implementation(project(":features:feature-lan-discovery"))
+    implementation(project(":features:feature-sysadmin-tools"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

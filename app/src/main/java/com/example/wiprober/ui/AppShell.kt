@@ -68,9 +68,14 @@ import io.pinglynx.feature.speedtest.SpeedtestNavigationCallbacks
 import io.pinglynx.feature.speedtest.SpeedtestRoute
 import io.pinglynx.feature.speedtest.SpeedtestViewModel
 import kotlinx.coroutines.launch
-import com.example.wiprober.ui.features.tools.ToolRoute
 import com.example.wiprober.ui.features.tools.ToolRouteHost
-import com.example.wiprober.ui.features.tools.ToolsHubScreen
+import com.example.wiprober.ui.sysadmin.SysadminAppAdapters
+import com.example.wiprober.ui.sysadmin.ToolRoute
+import com.example.wiprober.ui.sysadmin.toToolRoute
+import io.pinglynx.feature.sysadmin.SysadminNavigationCallbacks
+import io.pinglynx.feature.sysadmin.SysadminSessionViewModel
+import io.pinglynx.feature.sysadmin.SysadminUtilitiesViewModel
+import io.pinglynx.feature.sysadmin.ToolsHubRoute
 import com.example.wiprober.ui.theme.MonoNumericStyle
 import com.example.wiprober.ui.theme.PingLynxThemeTokens
 import com.example.wiprober.ui.theme.RfColorRamp
@@ -118,6 +123,8 @@ fun PingLynxAppShell(
     onDisableThrottle: () -> Unit,
     onRequestPermissions: (Array<String>) -> Unit,
     onLaunchIntent: (Intent) -> Unit,
+    sysadminSessionVm: SysadminSessionViewModel? = null,
+    sysadminUtilitiesVm: SysadminUtilitiesViewModel? = null,
     onAnalyzerTab: (AnalyzerTab) -> Unit,
     onAnalyzerToggleBand: (RfBand) -> Unit,
     onAnalyzerSpectrumBand: (RfBand) -> Unit,
@@ -301,9 +308,20 @@ fun PingLynxAppShell(
                         FilledTonalButton({ showSpeedtest = true }, Modifier.weight(1f).height(42.dp)) { Text("Speedtest", maxLines = 1, style = MaterialTheme.typography.labelSmall) }
                         OutlinedButton({ currentRoute = PingLynxRoute.Settings }, Modifier.weight(1f).height(42.dp)) { Text("Réglages", maxLines = 1, style = MaterialTheme.typography.labelSmall) }
                     }
-                    ToolsHubScreen(
+                    val sysadminDeps = remember(context) {
+                        SysadminAppAdapters.createDependencies(context) { settingsState.settings }
+                    }
+                    val hubUtilitiesVm: SysadminUtilitiesViewModel = sysadminUtilitiesVm ?: viewModel(
+                        key = "sysadmin_utilities",
+                        factory = SysadminUtilitiesViewModel.factory(sysadminDeps)
+                    )
+                    ToolsHubRoute(
+                        viewModel = hubUtilitiesVm,
                         defaultHost = statusState.snapshot?.activeLink?.gatewayIp.orEmpty(),
-                        onOpenToolRoute = { toolRoute -> currentRoute = PingLynxRoute.Tool(toolRoute) },
+                        navigation = SysadminNavigationCallbacks(
+                            onOpenTool = { id, host -> currentRoute = PingLynxRoute.Tool(id.toToolRoute(host)) }
+                        ),
+                        onRemediation = { action -> SysadminAppAdapters.handleRemediation(context, action, onRequestPermissions) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -358,7 +376,9 @@ fun PingLynxAppShell(
                         onExportSmartDiagMarkdown = exportSmartDiagMd,
                         onAnalyzerSpectrumBand = onAnalyzerSpectrumBand,
                         onLaunchIntent = onLaunchIntent,
-                        onBack = { currentRoute = lastTab.route }
+                        onBack = { currentRoute = lastTab.route },
+                        sysadminSessionVm = sysadminSessionVm,
+                        sysadminUtilitiesVm = sysadminUtilitiesVm
                     )
                 }
                 PingLynxRoute.PingLynxAi -> PingLynxAiScreen(

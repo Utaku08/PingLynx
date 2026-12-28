@@ -25,10 +25,22 @@ import io.pinglynx.feature.privacy.PrivacyViewModel
 import io.pinglynx.feature.privacy.RfSecurityAuditRoute
 import com.example.wiprober.engine.ai.SmartDiagnoseReport
 import com.example.wiprober.engine.network.LanDiscoveryParsers
-import com.example.wiprober.engine.predictive.ApCatalog
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.RfBand
 import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
+import com.example.wiprober.ui.sysadmin.SysadminAppAdapters
+import com.example.wiprober.ui.sysadmin.ToolRoute
+import io.pinglynx.feature.sysadmin.PcapCaptureRoute
+import io.pinglynx.feature.sysadmin.RouterGuideRoute
+import io.pinglynx.feature.sysadmin.SnmpMibRoute
+import io.pinglynx.feature.sysadmin.SshTerminalRoute
+import io.pinglynx.feature.sysadmin.SysadminCalculatorsRoute
+import io.pinglynx.feature.sysadmin.SysadminNavigationCallbacks
+import io.pinglynx.feature.sysadmin.SysadminSessionViewModel
+import io.pinglynx.feature.sysadmin.SysadminUtilitiesViewModel
+import io.pinglynx.feature.sysadmin.WifiFileTransferRoute
+import io.pinglynx.feature.sysadmin.WifiQrRoute
+import io.pinglynx.feature.sysadmin.WifiVaultRoute
 import com.example.wiprober.ui.discovery.DiscoveryAppAdapters
 import io.pinglynx.feature.analyzer.AnalyzerUiState
 import io.pinglynx.feature.discovery.DiscoveryNavigationCallbacks
@@ -73,6 +85,8 @@ fun ToolRouteHost(
     onAnalyzerSpectrumBand: (RfBand) -> Unit,
     onLaunchIntent: (Intent) -> Unit,
     onBack: () -> Unit,
+    sysadminSessionVm: SysadminSessionViewModel? = null,
+    sysadminUtilitiesVm: SysadminUtilitiesViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -93,7 +107,6 @@ fun ToolRouteHost(
             onOpenUsageAccessSettings = { NetDiagAppAdapters.openUsageAccessSettings(context) }
         )
     }
-    val apCatalog = remember { ApCatalog() }
     val discoveryDeps = remember(context) {
         DiscoveryAppAdapters.createDependencies(context) { latestSettings }
     }
@@ -107,8 +120,31 @@ fun ToolRouteHost(
             DiscoveryAppAdapters.handleRemediation(context, action)
         }
     }
+    val sysadminDeps = remember(context) {
+        SysadminAppAdapters.createDependencies(context) { latestSettings }
+    }
+    val resolvedSessionVm: SysadminSessionViewModel = sysadminSessionVm ?: viewModel(
+        key = "sysadmin_session",
+        factory = SysadminSessionViewModel.factory(sysadminDeps)
+    )
+    val resolvedUtilitiesVm: SysadminUtilitiesViewModel = sysadminUtilitiesVm ?: viewModel(
+        key = "sysadmin_utilities",
+        factory = SysadminUtilitiesViewModel.factory(sysadminDeps)
+    )
+    val sysadminNav = remember(onBack) { SysadminNavigationCallbacks(onBack = onBack) }
+    val onSysadminRemediation = remember(context) {
+        { action: com.example.wiprober.core.engine.RemediationAction ->
+            SysadminAppAdapters.handleRemediation(context, action)
+        }
+    }
     DisposableEffect(discoveryToolsVm) {
         onDispose { discoveryToolsVm.stopAll() }
+    }
+    DisposableEffect(resolvedSessionVm) {
+        onDispose {
+            resolvedSessionVm.stopAll()
+            resolvedSessionVm.lockVault()
+        }
     }
 
     when (route) {
@@ -132,9 +168,11 @@ fun ToolRouteHost(
             onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
-        is ToolRoute.SnmpMib -> SnmpMibScreen(
+        is ToolRoute.SnmpMib -> SnmpMibRoute(
+            viewModel = resolvedSessionVm,
             initialHost = route.initialHost.ifBlank { defaultGateway },
-            onBack = onBack,
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
         is ToolRoute.IpGeo -> IpGeoRoute(
@@ -239,9 +277,11 @@ fun ToolRouteHost(
             onSchedulePeriodic = { NetDiagAppAdapters.scheduleSitesPeriodic(context) },
             modifier = modifier
         )
-        is ToolRoute.SshTerminal -> SshTerminalScreen(
+        is ToolRoute.SshTerminal -> SshTerminalRoute(
+            viewModel = resolvedSessionVm,
             initialHost = route.initialHost.ifBlank { defaultGateway },
-            onBack = onBack,
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
         is ToolRoute.Wol -> WolRoute(
@@ -252,8 +292,10 @@ fun ToolRouteHost(
             onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
-        ToolRoute.WifiTransfer -> WifiFileTransferScreen(
-            onBack = onBack,
+        ToolRoute.WifiTransfer -> WifiFileTransferRoute(
+            viewModel = resolvedSessionVm,
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
         ToolRoute.Automations -> AutomationsRoute(
@@ -262,20 +304,20 @@ fun ToolRouteHost(
             onRunOnceNow = { task -> NetDiagAppAdapters.runAutomationOnceNow(context, task) },
             modifier = modifier
         )
-        ToolRoute.VlsmPoeRf -> InlineCalculatorsView(
-            placedVirtualAps = emptyList(),
-            apCatalog = apCatalog,
-            onBack = onBack,
+        ToolRoute.VlsmPoeRf -> SysadminCalculatorsRoute(
+            viewModel = resolvedUtilitiesVm,
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
-        ToolRoute.WifiQr -> {
-            Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                QrWifiDialog(
-                    initialSsid = activeSsid,
-                    onDismiss = onBack
-                )
-            }
-        }
+        ToolRoute.WifiQr -> WifiQrRoute(
+            viewModel = resolvedUtilitiesVm,
+            initialSsid = activeSsid,
+            cameraPreview = { m -> SysadminAppAdapters.QrCameraPreview(m) },
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
+            modifier = modifier
+        )
         ToolRoute.PrivacyShield -> {
             val lifecycleOwner = LocalLifecycleOwner.current
             val latestAps by rememberUpdatedState(analyzerState.wifiSnapshot?.accessPoints.orEmpty())
@@ -319,18 +361,24 @@ fun ToolRouteHost(
                 modifier = modifier
             )
         }
-        ToolRoute.WifiVault -> WifiVaultScreen(
-            onBack = onBack,
+        ToolRoute.WifiVault -> WifiVaultRoute(
+            viewModel = resolvedSessionVm,
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
-        ToolRoute.RouterGuide -> RouterGuideScreen(
-            onBack = onBack,
+        ToolRoute.RouterGuide -> RouterGuideRoute(
+            viewModel = resolvedUtilitiesVm,
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
-        ToolRoute.PcapCapture -> PcapCaptureToolScreen(
-            safTreeUri = settings.safTreeUri,
-            onLaunchIntent = onLaunchIntent,
-            onBack = onBack,
+        ToolRoute.PcapCapture -> PcapCaptureRoute(
+            viewModel = resolvedUtilitiesVm,
+            safDestinationLabel = settings.safTreeUri ?: "Documents/PingLynx",
+            onInstallPcapDroid = { SysadminAppAdapters.openPcapDroidInstall(context) },
+            navigation = sysadminNav,
+            onRemediation = onSysadminRemediation,
             modifier = modifier
         )
     }
