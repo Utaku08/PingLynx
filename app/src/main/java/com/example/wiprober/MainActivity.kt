@@ -26,6 +26,7 @@ import com.example.wiprober.ui.PingLynxRoute
 import com.example.wiprober.ui.features.analyzer.AnalyzerViewModel
 import com.example.wiprober.ui.features.dashboard.StatusDashboardViewModel
 import com.example.wiprober.ui.features.discovery.DiscoveryViewModel
+import com.example.wiprober.ui.features.mapper.MapperCallbacks
 import com.example.wiprober.ui.features.mapper.MapperViewModel
 import com.example.wiprober.ui.features.projects.EsxProjectsViewModel
 import com.example.wiprober.ui.features.projects.PendingNewProjectPlan
@@ -137,6 +138,7 @@ class MainActivity : ComponentActivity() {
             val analyzerState by analyzerVm.state.collectAsStateWithLifecycle()
             val discoveryState by discoveryVm.state.collectAsStateWithLifecycle()
             val mapperState by mapperVm.state.collectAsStateWithLifecycle()
+            val mapperApProfiles by mapperVm.apCatalogProfiles.collectAsStateWithLifecycle()
             val esxProjectsState by esxProjectsVm.state.collectAsStateWithLifecycle()
             val pendingPlan by pendingNewPlan.collectAsStateWithLifecycle()
             val settingsState by settingsVm.state.collectAsStateWithLifecycle()
@@ -182,24 +184,66 @@ class MainActivity : ComponentActivity() {
                     onDiscoveryPing = discoveryVm::runPing,
                     onDiscoveryTrace = discoveryVm::runTraceroute,
                     onDiscoveryWol = discoveryVm::sendWol,
-                    onMapperStartOrResume = mapperVm::startOrResume,
-                    onMapperPause = mapperVm::pause,
-                    onMapperStop = mapperVm::stopSession,
-                    onMapperBackdrop = mapperVm::selectBackdrop,
-                    onMapperCaptureGps = mapperVm::captureCurrentGpsAnchor,
-                    onMapperAddManualGps = mapperVm::addGpsAnchor,
-                    onMapperClearGps = mapperVm::clearAnchors,
-                    onMapperImportPlan = { floorplanPicker.launch(arrayOf("image/*")) },
-                    onMapperScale = mapperVm::updateFloorplanScale,
-                    onMapperRefreshSessions = mapperVm::refreshSavedSessions,
-                    onMapperCompare = mapperVm::compareSessions,
-                    onMapperCompareMode = mapperVm::setCompareMode,
-                    onMapperCloseCompare = mapperVm::closeComparison,
-                    onMapperToggleFormat = mapperVm::toggleExportFormat,
-                    onMapperPickSaf = { safFolderLauncher.launch(null) },
-                    onMapperConfirmExport = { mapperVm.exportActiveSession(preflightReport) },
-                    onMapperShareExport = { mapperVm.createShareIntent()?.let(::safeStart) },
-                    onMapperConsumeToast = mapperVm::consumeToast,
+                    mapperCallbacks = MapperCallbacks(
+                        onStartOrResume = mapperVm::startOrResume,
+                        onPause = mapperVm::pause,
+                        onStop = mapperVm::stopSession,
+                        onSelectBackdrop = mapperVm::selectBackdrop,
+                        onSelectTrackingMode = mapperVm::selectTrackingMode,
+                        onCameraPermissionChanged = mapperVm::onCameraPermissionChanged,
+                        onBindPreviewSurface = mapperVm::bindPreviewSurface,
+                        onSelectScanInterval = mapperVm::setScanIntervalMs,
+                        onSelectLayer = mapperVm::selectLayer,
+                        onUndoLastPoint = { mapperVm.undoLastPoints() },
+                        onRemeasureLastPoint = mapperVm::remeasureLastPoint,
+                        onToggleRoamingStress = mapperVm::toggleRoamingStress,
+                        onCaptureGpsAnchor = mapperVm::captureCurrentGpsAnchor,
+                        onAddManualGpsAnchor = mapperVm::addGpsAnchor,
+                        onClearAnchors = mapperVm::clearAnchors,
+                        onRequestFloorplanImport = { floorplanPicker.launch(arrayOf("image/*")) },
+                        onUpdateFloorplanScale = mapperVm::updateFloorplanScale,
+                        onExtractFloorplanWalls = mapperVm::extractWallsFromFloorplan,
+                        onToggleWallDrawMode = mapperVm::toggleWallDrawMode,
+                        onSelectWallMaterial = mapperVm::selectWallMaterial,
+                        onAddManualWall = mapperVm::addManualWall,
+                        onUndoWall = mapperVm::undoLastWall,
+                        onClearWalls = mapperVm::clearWalls,
+                        onSelectProject = mapperVm::selectProject,
+                        onCreateProject = mapperVm::createProject,
+                        onSelectFloor = mapperVm::selectFloor,
+                        onCreateFloor = mapperVm::createFloor,
+                        onAddTextNotePin = mapperVm::addTextNotePin,
+                        onRequestPhotoPin = { Toast.makeText(this@MainActivity, "Capture photo PIN indisponible ici", Toast.LENGTH_SHORT).show() },
+                        onSelectPhotoPin = mapperVm::selectPhotoPin,
+                        onRefreshSessions = mapperVm::refreshSavedSessions,
+                        onCompareSessions = mapperVm::compareSessions,
+                        onSetCompareMode = mapperVm::setCompareMode,
+                        onCloseComparison = mapperVm::closeComparison,
+                        onToggleMergeSession = mapperVm::toggleMergeSession,
+                        onMergeApSurveys = mapperVm::mergeSelectedApSurveys,
+                        onClearCompositeHeatmap = mapperVm::clearCompositeHeatmap,
+                        onToggleExportFormat = mapperVm::toggleExportFormat,
+                        onRequestSafFolder = { safFolderLauncher.launch(null) },
+                        onConfirmExport = { mapperVm.exportActiveSession(preflightReport) },
+                        onShareLastExport = { mapperVm.createShareIntent()?.let(::safeStart) },
+                        onConsumeToast = mapperVm::consumeToast,
+                        onRetryEngine = mapperVm::retryEngine,
+                        onOpenEsxProjects = {},
+                        onOpenExportBundle = {},
+                        onSetSimMode = mapperVm::setSimMode,
+                        onSetSimBand = mapperVm::setSimBand,
+                        onSelectSimProfile = mapperVm::selectSimProfile,
+                        onSelectSimWallMaterial = mapperVm::selectSimWallMaterial,
+                        onSelectSimTool = mapperVm::selectSimTool,
+                        onSelectVirtualAp = mapperVm::selectVirtualAp,
+                        onAddVirtualAp = mapperVm::addVirtualAp,
+                        onMoveVirtualAp = mapperVm::moveVirtualAp,
+                        onRotateVirtualAp = mapperVm::rotateVirtualAp,
+                        onRemoveVirtualAp = mapperVm::removeVirtualAp,
+                        onUndoSimWall = mapperVm::undoLastWall
+                    ),
+                    mapperErrorFlow = mapperVm.errors,
+                    mapperApCatalogProfiles = mapperApProfiles,
                     onEsxRefresh = esxProjectsVm::refresh,
                     onEsxPickNewFloorplan = { newProjectPlanPicker.launch(arrayOf("image/*")) },
                     onEsxConfirmCreateProject = { projName, floorName ->

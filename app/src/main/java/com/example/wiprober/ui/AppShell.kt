@@ -124,24 +124,9 @@ fun PingLynxAppShell(
     onDiscoveryPing: (String) -> Unit,
     onDiscoveryTrace: (String) -> Unit,
     onDiscoveryWol: (DiscoveredLanHost) -> Unit,
-    onMapperStartOrResume: () -> Unit,
-    onMapperPause: () -> Unit,
-    onMapperStop: () -> Unit,
-    onMapperBackdrop: (MapperBackdrop) -> Unit,
-    onMapperCaptureGps: () -> Unit,
-    onMapperAddManualGps: (Double, Double) -> Unit,
-    onMapperClearGps: () -> Unit,
-    onMapperImportPlan: () -> Unit,
-    onMapperScale: (Double) -> Unit,
-    onMapperRefreshSessions: () -> Unit,
-    onMapperCompare: (String, String) -> Unit,
-    onMapperCompareMode: (CompareMode) -> Unit,
-    onMapperCloseCompare: () -> Unit,
-    onMapperToggleFormat: (ExportFormat) -> Unit,
-    onMapperPickSaf: () -> Unit,
-    onMapperConfirmExport: () -> Unit,
-    onMapperShareExport: () -> Unit,
-    onMapperConsumeToast: () -> Unit,
+    mapperCallbacks: MapperCallbacks,
+    mapperErrorFlow: kotlinx.coroutines.flow.Flow<Throwable>? = null,
+    mapperApCatalogProfiles: List<com.example.wiprober.engine.predictive.ApProfile> = emptyList(),
     onEsxRefresh: () -> Unit,
     onEsxPickNewFloorplan: () -> Unit,
     onEsxConfirmCreateProject: (String, String) -> Unit,
@@ -290,14 +275,15 @@ fun PingLynxAppShell(
                     onOpenHostTool = { tool -> currentRoute = PingLynxRoute.Tool(tool) }
                 )
                 PingLynxRoute.Mapper -> Box(Modifier.fillMaxSize()) {
-                    MapperScreen(
-                        mapperState, onMapperStartOrResume, onMapperPause, onMapperStop, onMapperBackdrop,
-                        onMapperCaptureGps, onMapperAddManualGps, onMapperClearGps, onMapperImportPlan, onMapperScale,
-                        onMapperRefreshSessions, onMapperCompare, onMapperCompareMode, onMapperCloseCompare,
-                        onMapperToggleFormat, onMapperPickSaf, onMapperConfirmExport, onMapperShareExport,
-                        onMapperConsumeToast,
+                    val resolvedMapperCallbacks = mapperCallbacks.copy(
                         onOpenEsxProjects = { onEsxRefresh(); currentRoute = PingLynxRoute.EsxProjects },
                         onOpenExportBundle = { showExportBundle = true }
+                    )
+                    MapperScreen(
+                        state = mapperState,
+                        callbacks = resolvedMapperCallbacks,
+                        errorFlow = mapperErrorFlow,
+                        apCatalogProfiles = mapperApCatalogProfiles
                     )
                     if (unifiEnrichments.isNotEmpty()) {
                         val activeNorm = statusState.snapshot?.activeLink?.bssid?.let { WifiRadioModel.normalizeBssid(it) }
@@ -404,7 +390,7 @@ fun PingLynxAppShell(
                     onSearchChange = onSettingsSearch, onToggleSection = onSettingsToggleSection,
                     onApplyPreset = onSettingsApplyPreset, onUpdateSettings = onSettingsUpdate,
                     onResetSection = onSettingsResetSection, onResetAll = onSettingsResetAll,
-                    onPickSafFolder = onMapperPickSaf, onExportBackupJson = onSettingsExportBackup,
+                    onPickSafFolder = mapperCallbacks.onRequestSafFolder, onExportBackupJson = onSettingsExportBackup,
                     onImportBackupJson = onSettingsImportBackup, onExportCrashLogs = onSettingsExportLogs,
                     onRefreshPreflight = onRefreshPreflight, onDisableThrottle = onDisableThrottle,
                     onOpenEngineHarness = { currentRoute = PingLynxRoute.EngineHarness }
@@ -421,9 +407,9 @@ fun PingLynxAppShell(
         onDismiss = { showSpeedtest = false }
     )
     if (showExportBundle) ExportBundleSheet(
-        state = mapperState, onToggleFormat = onMapperToggleFormat, onRequestSafFolder = onMapperPickSaf,
-        onConfirmBundleExport = { sel -> showExportBundle = false; if (onConfirmBundleExport != null) onConfirmBundleExport(sel) else onMapperConfirmExport() },
-        onShareLastExport = onMapperShareExport, onDismiss = { showExportBundle = false },
+        state = mapperState, onToggleFormat = mapperCallbacks.onToggleExportFormat, onRequestSafFolder = mapperCallbacks.onRequestSafFolder,
+        onConfirmBundleExport = { sel -> showExportBundle = false; if (onConfirmBundleExport != null) onConfirmBundleExport(sel) else mapperCallbacks.onConfirmExport() },
+        onShareLastExport = mapperCallbacks.onShareLastExport, onDismiss = { showExportBundle = false },
         onAttachPcap = onOpenPcapBridge ?: { showExportBundle = false; currentRoute = PingLynxRoute.Tool(ToolRoute.PcapCapture) }
     )
 }
