@@ -17,17 +17,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.wiprober.core.engine.RemediationAction
 import com.example.wiprober.ui.privacy.PrivacyAppAdapters
+import io.pinglynx.feature.ai.AiAssistantNavigationCallbacks
+import io.pinglynx.feature.ai.AiAssistantViewModel
+import io.pinglynx.feature.ai.AiRecommendedTool
+import io.pinglynx.feature.ai.SmartDiagnoseRoute
 import io.pinglynx.feature.privacy.PrivacyAuditBand
 import io.pinglynx.feature.privacy.PrivacyNavigationCallbacks
 import io.pinglynx.feature.privacy.PrivacyRoute
 import io.pinglynx.feature.privacy.PrivacyViewModel
 import io.pinglynx.feature.privacy.RfSecurityAuditRoute
-import com.example.wiprober.engine.ai.SmartDiagnoseReport
 import com.example.wiprober.engine.network.LanDiscoveryParsers
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.RfBand
-import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
 import com.example.wiprober.ui.sysadmin.SysadminAppAdapters
 import com.example.wiprober.ui.sysadmin.ToolRoute
 import io.pinglynx.feature.sysadmin.PcapCaptureRoute
@@ -77,11 +80,10 @@ fun ToolRouteHost(
     defaultDns: String,
     analyzerState: AnalyzerUiState,
     discoveryState: DiscoveryUiState,
-    smartDiagReport: SmartDiagnoseReport?,
-    smartDiagRunning: Boolean,
-    onRunSmartDiagnose: () -> Unit,
-    onAskAiFromDiagnose: (SmartDiagnoseReport?) -> Unit,
-    onExportSmartDiagMarkdown: (String) -> Unit,
+    aiAssistantVm: AiAssistantViewModel,
+    onOpenAiTool: (AiRecommendedTool) -> Unit = {},
+    onAskAiFromDiagnose: () -> Unit = {},
+    onAiRemediation: ((RemediationAction) -> Unit)? = null,
     onAnalyzerSpectrumBand: (RfBand) -> Unit,
     onLaunchIntent: (Intent) -> Unit,
     onBack: () -> Unit,
@@ -189,19 +191,14 @@ fun ToolRouteHost(
             onRemediation = onDiscoveryRemediation,
             modifier = modifier
         )
-        ToolRoute.SmartDiagnose -> {
-            LaunchedEffect(Unit) {
-                if (smartDiagReport == null && !smartDiagRunning) onRunSmartDiagnose()
-            }
-            SmartDiagnoseScreen(
-                report = smartDiagReport,
-                isScanning = smartDiagRunning,
-                onBack = onBack,
-                onRunDiagnose = onRunSmartDiagnose,
-                onAskAi = onAskAiFromDiagnose,
-                onExportMarkdown = onExportSmartDiagMarkdown
-            )
-        }
+        ToolRoute.SmartDiagnose -> SmartDiagnoseRoute(
+            viewModel = aiAssistantVm,
+            autoRunIfEmpty = true,
+            navigation = AiAssistantNavigationCallbacks(onBack = onBack, onOpenTool = onOpenAiTool),
+            onRemediation = onAiRemediation,
+            onAskAi = onAskAiFromDiagnose,
+            modifier = modifier
+        )
         ToolRoute.Speedtest -> {
             val context = LocalContext.current
             val speedtestVm: SpeedtestViewModel = viewModel(

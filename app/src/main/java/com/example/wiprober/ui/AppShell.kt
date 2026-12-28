@@ -34,12 +34,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.wiprober.WifiRadioModel
-import com.example.wiprober.data.db.AppDatabase
-import com.example.wiprober.engine.ai.*
-import com.example.wiprober.engine.network.NetToolsEngine
+import com.example.wiprober.engine.ai.AiApiKeyStore
 import com.example.wiprober.engine.integrations.UnifiApEnrichment
 import com.example.wiprober.engine.network.DiscoveredLanHost
 import com.example.wiprober.mapper.engine.*
+import com.example.wiprober.ui.ai.AiAppAdapters
+import com.example.wiprober.ui.ai.toPingLynxRoute
+import io.pinglynx.feature.ai.AiAssistantNavigationCallbacks
+import io.pinglynx.feature.ai.AiAssistantViewModel
+import io.pinglynx.feature.ai.PingLynxAiRoute
+import io.pinglynx.feature.ai.SmartDiagnoseRoute
 import io.pinglynx.feature.analyzer.AnalyzerNavigationCallbacks
 import io.pinglynx.feature.analyzer.AnalyzerRoute
 import io.pinglynx.feature.analyzer.AnalyzerTab
@@ -47,7 +51,6 @@ import io.pinglynx.feature.analyzer.AnalyzerUiState
 import io.pinglynx.feature.settings.SettingsNavigationCallbacks
 import io.pinglynx.feature.settings.SettingsRoute
 import io.pinglynx.feature.settings.SettingsUiState
-import com.example.wiprober.ui.features.ai.*
 import io.pinglynx.feature.dashboard.StatusDashboardRoute
 import io.pinglynx.feature.dashboard.StatusDashboardUiState
 import com.example.wiprober.ui.discovery.DiscoveryAppAdapters
@@ -125,6 +128,8 @@ fun PingLynxAppShell(
     onLaunchIntent: (Intent) -> Unit,
     sysadminSessionVm: SysadminSessionViewModel? = null,
     sysadminUtilitiesVm: SysadminUtilitiesViewModel? = null,
+    aiAssistantVm: AiAssistantViewModel,
+    aiApiKeyStore: AiApiKeyStore,
     onAnalyzerTab: (AnalyzerTab) -> Unit,
     onAnalyzerToggleBand: (RfBand) -> Unit,
     onAnalyzerSpectrumBand: (RfBand) -> Unit,
@@ -162,32 +167,7 @@ fun PingLynxAppShell(
     onOpenPcapBridge: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val discoveryState by discoveryVm.state.collectAsStateWithLifecycle()
-    val latestStatus by rememberUpdatedState(statusState)
-    val netTools = remember { NetToolsEngine() }
-    val aiKeyStore = remember(context) { AndroidKeystoreAiApiKeyStore(context) }
-    val aiBundle = remember(context) {
-        createAppAiBundle(context, { latestStatus.snapshot }, netTools, aiKeyStore)
-    }
-    val diagEngine = aiBundle.diagnoseEngine
-    val aiOrchestrator = aiBundle.orchestrator
-    val aiViewModel = remember(context) {
-        PingLynxAiViewModel(aiOrchestrator, AiChatHistoryStore(AppDatabase.getInstance(context)), settingsState.settings)
-    }
-    LaunchedEffect(settingsState.settings) { aiViewModel.syncSettings(settingsState.settings) }
-    val aiUiState by aiViewModel.state.collectAsState()
-    var smartDiagReport by remember { mutableStateOf<SmartDiagnoseReport?>(null) }
-    var smartDiagRunning by remember { mutableStateOf(false) }
-    val runSmartDiagnoseAction: () -> Unit = {
-        if (!smartDiagRunning) {
-            smartDiagRunning = true
-            scope.launch {
-                smartDiagReport = diagEngine.runLive(aiBundle.dataSource)
-                smartDiagRunning = false
-            }
-        }
-    }
 
     var currentRoute by remember { mutableStateOf<PingLynxRoute>(PingLynxRoute.Statut) }
     var lastTab by remember { mutableStateOf(AppTab.STATUT) }
@@ -196,18 +176,14 @@ fun PingLynxAppShell(
     var showSpeedtest by remember { mutableStateOf(false) }
     var showExportBundle by remember { mutableStateOf(false) }
 
-    val askAiFromDiagnose: (SmartDiagnoseReport?) -> Unit = { rep ->
-        currentRoute = PingLynxRoute.PingLynxAi
-        val prompt = rep?.let { "Analyser ce diagnostic (${it.story.headline}) et prioriser les actions." }
-            ?: "Diagnostic complet du réseau et notes d'usage"
-        aiViewModel.sendQuery(prompt)
+    val aiNav = remember(lastTab) {
+        AiAssistantNavigationCallbacks(
+            onBack = { currentRoute = lastTab.route },
+            onOpenTool = { tool -> currentRoute = tool.toPingLynxRoute() }
+        )
     }
-    val exportSmartDiagMd: (String) -> Unit = { md ->
-        val share = Intent.createChooser(
-            Intent(Intent.ACTION_SEND).apply { type = "text/markdown"; putExtra(Intent.EXTRA_TEXT, md) },
-            "Exporter Smart Diagnose (.md)"
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(share) }
+    val onAiRemediation: (RemediationAction) -> Unit = { action ->
+        AiAppAdapters.handleRemediation(context, action, onRequestPermissions)
     }
 
     LaunchedEffect(externalRoute) {
@@ -259,7 +235,7 @@ fun PingLynxAppShell(
                     onRefresh = onRefreshStatus,
                     onQuickAction = { action ->
                         when (action) {
-                            QuickActionId.SMART_DIAGNOSE -> { currentRoute = PingLynxRoute.SmartDiagnose; runSmartDiagnoseAction() }
+                            QuickActionId.SMART_DIAGNOSE -> { currentRoute = PingLynxRoute.SmartDiagnose }
                             QuickActionId.ESX_PROJECTS -> { onEsxRefresh(); currentRoute = PingLynxRoute.EsxProjects }
                             QuickActionId.DEEP_SCAN -> {
                                 lastTab = AppTab.RESEAU
@@ -349,13 +325,12 @@ fun PingLynxAppShell(
                         }
                     )
                 }
-                PingLynxRoute.SmartDiagnose -> SmartDiagnoseScreen(
-                    report = smartDiagReport,
-                    isScanning = smartDiagRunning,
-                    onBack = { currentRoute = lastTab.route },
-                    onRunDiagnose = runSmartDiagnoseAction,
-                    onAskAi = askAiFromDiagnose,
-                    onExportMarkdown = exportSmartDiagMd
+                PingLynxRoute.SmartDiagnose -> SmartDiagnoseRoute(
+                    viewModel = aiAssistantVm,
+                    autoRunIfEmpty = true,
+                    navigation = aiNav,
+                    onRemediation = onAiRemediation,
+                    onAskAi = { currentRoute = PingLynxRoute.PingLynxAi }
                 )
                 is PingLynxRoute.Tool -> {
                     val toolNav = currentRoute as PingLynxRoute.Tool
@@ -369,11 +344,10 @@ fun PingLynxAppShell(
                         defaultDns = activeLink?.dnsServers?.firstOrNull().orEmpty(),
                         analyzerState = analyzerState,
                         discoveryState = discoveryState,
-                        smartDiagReport = smartDiagReport,
-                        smartDiagRunning = smartDiagRunning,
-                        onRunSmartDiagnose = runSmartDiagnoseAction,
-                        onAskAiFromDiagnose = askAiFromDiagnose,
-                        onExportSmartDiagMarkdown = exportSmartDiagMd,
+                        aiAssistantVm = aiAssistantVm,
+                        onOpenAiTool = { tool -> currentRoute = tool.toPingLynxRoute() },
+                        onAskAiFromDiagnose = { currentRoute = PingLynxRoute.PingLynxAi },
+                        onAiRemediation = onAiRemediation,
                         onAnalyzerSpectrumBand = onAnalyzerSpectrumBand,
                         onLaunchIntent = onLaunchIntent,
                         onBack = { currentRoute = lastTab.route },
@@ -381,14 +355,10 @@ fun PingLynxAppShell(
                         sysadminUtilitiesVm = sysadminUtilitiesVm
                     )
                 }
-                PingLynxRoute.PingLynxAi -> PingLynxAiScreen(
-                    state = aiUiState,
-                    onBack = { currentRoute = lastTab.route },
-                    onInputChange = aiViewModel::onInputChange,
-                    onSend = aiViewModel::sendQuery,
-                    onToggleAnonymize = aiViewModel::toggleAnonymizeIdentifiers,
-                    onClearHistory = aiViewModel::clearHistory,
-                    onOpenSettings = { currentRoute = PingLynxRoute.Settings }
+                PingLynxRoute.PingLynxAi -> PingLynxAiRoute(
+                    viewModel = aiAssistantVm,
+                    navigation = aiNav,
+                    onRemediation = onAiRemediation
                 )
                 PingLynxRoute.EsxProjects -> ProjectsRoute(
                     state = esxProjectsState,
@@ -438,7 +408,7 @@ fun PingLynxAppShell(
                 }
                 PingLynxRoute.Settings -> SettingsRoute(
                     state = settingsState,
-                    apiKeyStore = aiKeyStore,
+                    apiKeyStore = aiApiKeyStore,
                     callbacks = SettingsNavigationCallbacks(
                         onBack = { currentRoute = lastTab.route },
                         onOpenEngineHarness = { currentRoute = PingLynxRoute.EngineHarness },

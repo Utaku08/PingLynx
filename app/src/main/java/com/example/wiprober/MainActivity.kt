@@ -32,8 +32,10 @@ import io.pinglynx.feature.settings.SettingsViewModel
 import java.io.File
 import com.example.wiprober.ui.PingLynxAppShell
 import com.example.wiprober.ui.PingLynxRoute
+import com.example.wiprober.ui.ai.AiAppAdapters
 import com.example.wiprober.ui.analyzer.AnalyzerAppAdapters
 import com.example.wiprober.ui.overlay.FloatingRfHudService
+import io.pinglynx.feature.ai.AiAssistantViewModel
 import io.pinglynx.feature.analyzer.AnalyzerViewModel
 import io.pinglynx.feature.dashboard.DashboardViewModel
 import com.example.wiprober.ui.discovery.DiscoveryAppAdapters
@@ -79,12 +81,16 @@ class MainActivity : ComponentActivity() {
     private val sysadminUtilitiesVm: SysadminUtilitiesViewModel by viewModels {
         SysadminUtilitiesViewModel.factory(sysadminDeps)
     }
+    private val aiAssistantVm: AiAssistantViewModel by viewModels {
+        AiAssistantViewModel.factory(AiAppAdapters.createDependencies(applicationContext))
+    }
+    private val aiApiKeyStore by lazy { AndroidKeystoreAiApiKeyStore(applicationContext) }
     private val settingsVm: SettingsViewModel by viewModels {
         SettingsViewModel.Factory(
             SettingsDependencies(
                 settingsRepo = MapperSettingsRepository(applicationContext),
                 preflightEngine = preflightEngine,
-                apiKeyStore = AndroidKeystoreAiApiKeyStore(applicationContext),
+                apiKeyStore = aiApiKeyStore,
                 logsDirProvider = { File(filesDir, CrashAndLogManager.LOG_DIR_NAME) },
                 arCoreStatus = ArCoreAvailabilityUi()
             )
@@ -166,6 +172,7 @@ class MainActivity : ComponentActivity() {
                     settingsVm.state.collect { st ->
                         if (st.settings.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        aiAssistantVm.syncSettings(st.settings)
                     }
                 }
                 launch {
@@ -236,6 +243,8 @@ class MainActivity : ComponentActivity() {
                     onLaunchIntent = ::safeStart,
                     sysadminSessionVm = sysadminSessionVm,
                     sysadminUtilitiesVm = sysadminUtilitiesVm,
+                    aiAssistantVm = aiAssistantVm,
+                    aiApiKeyStore = aiApiKeyStore,
                     onAnalyzerTab = analyzerVm::selectTab,
                     onAnalyzerToggleBand = analyzerVm::toggleBand,
                     onAnalyzerSpectrumBand = analyzerVm::selectSpectrumBand,
