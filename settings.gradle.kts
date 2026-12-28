@@ -40,4 +40,5 @@ include(
     ":features:feature-dashboard",
     ":features:feature-speedtest",
     ":features:feature-analyzer",
+    ":features:feature-net-diag",
 )
