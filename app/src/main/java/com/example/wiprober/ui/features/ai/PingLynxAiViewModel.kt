@@ -1,7 +1,6 @@
 package com.example.wiprober.ui.features.ai
 
 import android.content.ContentValues
-import android.database.sqlite.SQLiteDatabase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wiprober.core.dispatchers.DefaultDispatcherProvider
@@ -58,26 +57,9 @@ class AiChatHistoryStore(
     private val database: AppDatabase,
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
 ) {
-    private fun ensureTable(db: SQLiteDatabase) {
-        db.execSQL(
-            """
-            CREATE TABLE IF NOT EXISTS $TABLE_CHAT (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                role TEXT NOT NULL,
-                body TEXT NOT NULL,
-                backend TEXT,
-                fell_back INTEGER NOT NULL DEFAULT 0,
-                anon_mode TEXT,
-                timestamp_ms INTEGER NOT NULL
-            )
-            """.trimIndent()
-        )
-    }
-
     suspend fun loadRecent(limit: Int = 80): List<AiChatMessage> = withContext(dispatchers.io) {
         runCatching {
-            val db = database.writableDatabase
-            ensureTable(db)
+            val db = database.readableDatabase
             val rows = ArrayList<AiChatMessage>()
             db.rawQuery(
                 "SELECT id, role, body, backend, fell_back, anon_mode, timestamp_ms FROM $TABLE_CHAT ORDER BY id DESC LIMIT ?",
@@ -104,7 +86,6 @@ class AiChatHistoryStore(
     suspend fun insert(msg: AiChatMessage): Long = withContext(dispatchers.io) {
         runCatching {
             val db = database.writableDatabase
-            ensureTable(db)
             val cv = ContentValues().apply {
                 put("role", msg.role.name)
                 put("body", msg.text.take(8_000))
@@ -120,7 +101,6 @@ class AiChatHistoryStore(
     suspend fun clearAll() = withContext(dispatchers.io) {
         runCatching {
             val db = database.writableDatabase
-            ensureTable(db)
             db.delete(TABLE_CHAT, null, null)
         }
     }

@@ -16,9 +16,14 @@ import com.example.wiprober.mapper.engine.radio.ScannedAp
 import com.example.wiprober.mapper.engine.radio.WifiSpectrumSnapshot
 import com.example.wiprober.mapper.engine.radio.WifiStatusAndSpectrumEngine
 import com.example.wiprober.ui.components.RssiSeriesEntry
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,6 +55,7 @@ data class AnalyzerUiState(
  * UDF ViewModel unifying [WifiStatusAndSpectrumEngine], [CellularEngine], and [BleScannerEngine]
  * for the segmented Analyzer screen.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AnalyzerViewModel(
     private val wifiEngine: WifiStatusAndSpectrumEngine,
     private val cellularEngine: CellularEngine,
@@ -88,6 +94,14 @@ class AnalyzerViewModel(
                 cellularEngine.observe(settingsRepo.settings).collect { cellSnap ->
                     _state.update { it.copy(cellularSnapshot = cellSnap) }
                 }
+            }
+            launch {
+                _state.map { it.activeTab == AnalyzerTab.BLE }
+                    .distinctUntilChanged()
+                    .flatMapLatest { active ->
+                        if (active) bleEngine.observe(settingsRepo.settings) else emptyFlow()
+                    }
+                    .collect { bleSnap -> onBleSnapshot(bleSnap) }
             }
         }
     }

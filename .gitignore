@@ -49,3 +49,4 @@ local.properties
 .agent/screens_manifest.txt
 graphify-out/
 .idea/
+Debug/

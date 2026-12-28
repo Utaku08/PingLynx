@@ -1,5 +1,8 @@
 package com.example.wiprober
 
+import com.example.wiprober.core.radio.WifiRadioCodec
+import com.example.wiprober.core.radio.WifiSecurityLevel
+import com.example.wiprober.mapper.engine.RfBand
 import java.util.Locale
 
 internal enum class WifiBand {
@@ -39,7 +42,7 @@ internal data class WifiNetworkSnapshot(
     val securityTypes: List<Int> = emptyList(),
     val informationElements: List<WifiInformationElement> = emptyList(),
     val informationElementsTruncated: Boolean = false,
-    val vendor: MacVendor? = null
+    val vendor: String? = null
 ) {
     val band get() = WifiRadioModel.band(frequencyMhz)
     val channel get() = WifiRadioModel.channel(frequencyMhz)
@@ -53,7 +56,6 @@ internal data class WifiConnectionSnapshot(
 )
 
 internal data class WifiSignalSample(val elapsedMillis: Long, val bssid: String?, val rssi: Int?)
-internal data class WifiInformationElement(val id: Int, val extensionId: Int, val bytes: List<Int>)
 internal data class WifiChannelSpan(val startMhz: Float, val endMhz: Float)
 
 internal data class WifiMonitorFilter(
@@ -89,32 +91,18 @@ internal fun wifiTableRows(networks: List<WifiNetworkSnapshot>, split: Boolean):
 
 /** Public ScanResult constants represented as integers to keep this boundary JVM-testable. */
 internal object WifiRadioModel {
-    fun normalizeBssid(value: String?): String? = value?.takeIf {
-        it.matches(Regex("[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}")) &&
-            it != "00:00:00:00:00:00" && it != "02:00:00:00:00:00"
-    }?.uppercase(Locale.ROOT)
+    fun normalizeBssid(value: String?): String? = WifiRadioCodec.normalizeBssid(value)
 
-    fun band(frequency: Int): WifiBand = when (frequency) {
-        in 2400..2500 -> WifiBand.GHZ_2_4
-        in 4900..5895 -> WifiBand.GHZ_5
-        in 5925..7125 -> WifiBand.GHZ_6
-        else -> WifiBand.UNKNOWN
+    fun band(frequency: Int): WifiBand = when (WifiRadioCodec.band(frequency)) {
+        RfBand.GHZ_2_4 -> WifiBand.GHZ_2_4
+        RfBand.GHZ_5 -> WifiBand.GHZ_5
+        RfBand.GHZ_6 -> WifiBand.GHZ_6
+        RfBand.UNKNOWN -> WifiBand.UNKNOWN
     }
 
-    fun channel(frequency: Int): Int? = when {
-        frequency == 2484 -> 14
-        frequency in 2412..2472 && (frequency - 2407) % 5 == 0 -> (frequency - 2407) / 5
-        frequency in 4910..4980 && frequency % 5 == 0 -> (frequency - 4000) / 5
-        frequency in 5005..5895 && frequency % 5 == 0 -> (frequency - 5000) / 5
-        frequency == 5935 -> 2
-        frequency in 5955..7115 && (frequency - 5950) % 5 == 0 -> (frequency - 5950) / 5
-        else -> null
-    }
+    fun channel(frequency: Int): Int? = WifiRadioCodec.channel(frequency)
 
-    fun widthMhz(code: Int): Int? = when (code) {
-        0 -> 20; 1 -> 40; 2 -> 80; 3 -> 160; 4 -> 160; 5 -> 320
-        else -> null
-    }
+    fun widthMhz(code: Int): Int? = WifiRadioCodec.widthMhz(code)
 
     fun spans(network: WifiNetworkSnapshot): List<WifiChannelSpan> {
         if (network.band == WifiBand.UNKNOWN) return emptyList()
@@ -128,35 +116,22 @@ internal object WifiRadioModel {
         return if (center > 0 && band(center) == network.band) listOf(span(center, width)) else emptyList()
     }
 
-    fun security(capabilities: String): Set<WifiSecurity> {
-        val caps = capabilities.uppercase(Locale.ROOT)
-        val result = linkedSetOf<WifiSecurity>()
-        val tags = Regex("\\[([^]]+)]").findAll(caps).map { it.groupValues[1] }.toList()
-        // EAP/SHA256 alone is not WPA3. Match Android's PMF/cipher conditions.
-        val enterprisePmfCapable = "RSN" in caps && "EAP/SHA256" in caps &&
-            "WEP" !in caps && "TKIP" !in caps && "MFPC" in tags
-        val enterpriseWpa3Only = enterprisePmfCapable && "EAP/SHA1" !in caps && "MFPR" in tags
-        val enterpriseTransition = enterprisePmfCapable && "EAP/SHA1" in caps && "MFPR" !in tags
-        for (tag in tags) {
-            val wpaOrRsn = listOf("WPA-", "WPA2-", "WPA3-", "RSN-").any(tag::startsWith)
-            if ("WEP" in tag) result += WifiSecurity.WEP
-            if ("OWE_TRANSITION" in tag) result += WifiSecurity.OWE_TRANSITION
-            else if ("OWE" in tag) result += WifiSecurity.OWE
-            if ("SAE" in tag) result += WifiSecurity.WPA3_PERSONAL
-            if (wpaOrRsn && "PSK" in tag) result += if (tag.startsWith("WPA-"))
-                WifiSecurity.WPA_PERSONAL else WifiSecurity.WPA2_PERSONAL
-            if (wpaOrRsn && ("EAP" in tag || "SUITE_B" in tag)) result += when {
-                tag.startsWith("WPA-") -> WifiSecurity.WPA_ENTERPRISE
-                "SUITE_B" in tag || tag.startsWith("WPA3-") || enterpriseWpa3Only -> WifiSecurity.WPA3_ENTERPRISE
-                else -> WifiSecurity.WPA2_ENTERPRISE
+    fun security(capabilities: String): Set<WifiSecurity> =
+        WifiRadioCodec.security(capabilities).mapTo(linkedSetOf()) { level ->
+            when (level) {
+                WifiSecurityLevel.OPEN -> WifiSecurity.OPEN
+                WifiSecurityLevel.WEP -> WifiSecurity.WEP
+                WifiSecurityLevel.WPA_PERSONAL -> WifiSecurity.WPA_PERSONAL
+                WifiSecurityLevel.WPA_ENTERPRISE -> WifiSecurity.WPA_ENTERPRISE
+                WifiSecurityLevel.WPA2_PERSONAL -> WifiSecurity.WPA2_PERSONAL
+                WifiSecurityLevel.WPA2_ENTERPRISE -> WifiSecurity.WPA2_ENTERPRISE
+                WifiSecurityLevel.WPA3_PERSONAL -> WifiSecurity.WPA3_PERSONAL
+                WifiSecurityLevel.WPA3_ENTERPRISE -> WifiSecurity.WPA3_ENTERPRISE
+                WifiSecurityLevel.OWE -> WifiSecurity.OWE
+                WifiSecurityLevel.OWE_TRANSITION -> WifiSecurity.OWE_TRANSITION
+                WifiSecurityLevel.UNKNOWN -> WifiSecurity.UNKNOWN
             }
         }
-        if (enterpriseTransition) result += WifiSecurity.WPA3_ENTERPRISE
-        if (result.isEmpty()) result += if (tags.isNotEmpty() && tags.all {
-                it == "ESS" || it == "IBSS" || it == "WPS"
-            }) WifiSecurity.OPEN else WifiSecurity.UNKNOWN
-        return result
-    }
 }
 
 /** Monotonic deadline survives pause/resume and rotation without a burst of requests. */

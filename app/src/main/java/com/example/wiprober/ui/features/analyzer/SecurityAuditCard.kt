@@ -50,7 +50,7 @@ object AnalyzerSecurityBridge {
         policies: List<KnownNetworkPolicy> = emptyList(),
         perimeter: List<Point2F> = emptyList()
     ): SecurityAuditReport {
-        val obs = aps.map { AuditApObservation.fromScannedAp(it) }
+        val obs = aps.map { it.toAuditObservation() }
         return auditor.audit(obs, knownPolicies = policies, perimeterPolygon = perimeter)
     }
 

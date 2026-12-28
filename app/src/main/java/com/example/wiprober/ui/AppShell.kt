@@ -1,7 +1,19 @@
 package com.example.wiprober.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.wiprober.core.engine.RemediationAction
+import com.example.wiprober.core.system.SafeIntentLauncher
+import com.example.wiprober.ui.harness.EngineTestHarnessScreen
+import com.example.wiprober.ui.harness.EngineTestHarnessViewModel
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -65,6 +77,7 @@ sealed interface PingLynxRoute {
     data object PrivacyShield : PingLynxRoute
     data object SmartDiagnose : PingLynxRoute
     data object PingLynxAi : PingLynxRoute
+    data object EngineHarness : PingLynxRoute
     data class Tool(val toolRoute: ToolRoute) : PingLynxRoute
 }
 
@@ -157,13 +170,13 @@ fun PingLynxAppShell(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestStatus by rememberUpdatedState(statusState)
-    val diagEngine = remember { SmartDiagnoseEngine() }
     val netTools = remember { NetToolsEngine() }
     val aiKeyStore = remember(context) { AndroidKeystoreAiApiKeyStore(context) }
-    val aiOrchestrator = remember(context) {
-        val ds = DefaultAiTelemetryDataSource({ latestStatus.snapshot }, netTools, AppDatabase.getInstance(context))
-        PingLynxAiOrchestrator(AiToolRegistry(ds, diagEngine), LlmProviderClient(aiKeyStore))
+    val aiBundle = remember(context) {
+        createAppAiBundle(context, { latestStatus.snapshot }, netTools, aiKeyStore)
     }
+    val diagEngine = aiBundle.diagnoseEngine
+    val aiOrchestrator = aiBundle.orchestrator
     val aiViewModel = remember(context) {
         PingLynxAiViewModel(aiOrchestrator, AiChatHistoryStore(AppDatabase.getInstance(context)), settingsState.settings)
     }
@@ -175,7 +188,7 @@ fun PingLynxAppShell(
         if (!smartDiagRunning) {
             smartDiagRunning = true
             scope.launch {
-                smartDiagReport = diagEngine.runLive(latestStatus.snapshot, netTools)
+                smartDiagReport = diagEngine.runLive(aiBundle.dataSource)
                 smartDiagRunning = false
             }
         }
@@ -213,7 +226,7 @@ fun PingLynxAppShell(
     val isFullScreenOverlay = when (currentRoute) {
         PingLynxRoute.Statut, PingLynxRoute.Reseau, PingLynxRoute.Mapper, PingLynxRoute.Outils -> false
         PingLynxRoute.EsxProjects, PingLynxRoute.Settings, PingLynxRoute.PrivacyShield,
-        PingLynxRoute.SmartDiagnose, PingLynxRoute.PingLynxAi, is PingLynxRoute.Tool -> true
+        PingLynxRoute.SmartDiagnose, PingLynxRoute.PingLynxAi, PingLynxRoute.EngineHarness, is PingLynxRoute.Tool -> true
     }
     BackHandler(enabled = isFullScreenOverlay) { currentRoute = lastTab.route }
 
@@ -225,7 +238,8 @@ fun PingLynxAppShell(
                 onTapSsid = { lastTab = AppTab.STATUT; currentRoute = PingLynxRoute.Statut; onRefreshStatus() },
                 onTapPreflight = { onRefreshPreflight(); showPreflight = true },
                 onTapAi = { currentRoute = PingLynxRoute.PingLynxAi },
-                onOpenSettings = { currentRoute = PingLynxRoute.Settings }
+                onOpenSettings = { currentRoute = PingLynxRoute.Settings },
+                onOpenEngineHarness = { currentRoute = PingLynxRoute.EngineHarness }
             )
         },
         bottomBar = {
@@ -276,21 +290,19 @@ fun PingLynxAppShell(
                     onOpenHostTool = { tool -> currentRoute = PingLynxRoute.Tool(tool) }
                 )
                 PingLynxRoute.Mapper -> Box(Modifier.fillMaxSize()) {
-                    MapperScreen(mapperState, onMapperStartOrResume, onMapperPause, onMapperStop, onMapperBackdrop, onMapperCaptureGps, onMapperAddManualGps, onMapperClearGps, onMapperImportPlan, onMapperScale, onMapperRefreshSessions, onMapperCompare, onMapperCompareMode, onMapperCloseCompare, onMapperToggleFormat, onMapperPickSaf, onMapperConfirmExport, onMapperShareExport, onMapperConsumeToast)
+                    MapperScreen(
+                        mapperState, onMapperStartOrResume, onMapperPause, onMapperStop, onMapperBackdrop,
+                        onMapperCaptureGps, onMapperAddManualGps, onMapperClearGps, onMapperImportPlan, onMapperScale,
+                        onMapperRefreshSessions, onMapperCompare, onMapperCompareMode, onMapperCloseCompare,
+                        onMapperToggleFormat, onMapperPickSaf, onMapperConfirmExport, onMapperShareExport,
+                        onMapperConsumeToast,
+                        onOpenEsxProjects = { onEsxRefresh(); currentRoute = PingLynxRoute.EsxProjects },
+                        onOpenExportBundle = { showExportBundle = true }
+                    )
                     if (unifiEnrichments.isNotEmpty()) {
                         val activeNorm = statusState.snapshot?.activeLink?.bssid?.let { WifiRadioModel.normalizeBssid(it) }
                         val chipData = activeNorm?.let { unifiEnrichments[it] } ?: unifiEnrichments.values.firstOrNull()
                         if (chipData != null) UnifiEnrichmentChip(chipData, compact = true, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 8.dp))
-                    }
-                    Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 128.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmallFloatingActionButton(
-                            onClick = { onEsxRefresh(); currentRoute = PingLynxRoute.EsxProjects },
-                            containerColor = PingLynxThemeTokens.colors.hudScrim, contentColor = MaterialTheme.colorScheme.secondary
-                        ) { Icon(Icons.Rounded.FolderOpen, contentDescription = "Projets .esx", modifier = Modifier.size(18.dp)) }
-                        SmallFloatingActionButton(
-                            onClick = { showExportBundle = true },
-                            containerColor = PingLynxThemeTokens.colors.hudScrim, contentColor = MaterialTheme.colorScheme.primary
-                        ) { Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export PDF / ZIP", modifier = Modifier.size(18.dp)) }
                     }
                 }
                 PingLynxRoute.Outils -> Column(Modifier.fillMaxSize()) {
@@ -358,6 +370,35 @@ fun PingLynxAppShell(
                     onDismissExportPreflight = onEsxDismissExportPreflight, onRenameProject = onEsxRename,
                     onDeleteProject = onEsxDelete, onDismissFeedback = onEsxDismissFeedback
                 )
+                PingLynxRoute.EngineHarness -> {
+                    val harnessVm: EngineTestHarnessViewModel = viewModel(factory = EngineTestHarnessViewModel.Factory(context))
+                    val harnessState by harnessVm.state.collectAsStateWithLifecycle()
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    EngineTestHarnessScreen(
+                        state = harnessState,
+                        errorFlow = harnessVm.errors,
+                        onBack = {
+                            harnessVm.toggleLiveCamera(null, false)
+                            currentRoute = lastTab.route
+                        },
+                        onTestEngine = harnessVm::testEngine,
+                        onToggleStress = harnessVm::toggleStressTest30s,
+                        onToggleCamera = { enabled -> harnessVm.toggleLiveCamera(lifecycleOwner, enabled) },
+                        onCopyReport = {
+                            val report = harnessVm.buildDiagnosticReport()
+                            copyHarnessReport(context, report)
+                            harnessVm.markReportCopied()
+                        },
+                        onRemediation = { action ->
+                            if (action is RemediationAction.RequestPermissions) {
+                                onRequestPermissions(action.permissions.toTypedArray())
+                            } else {
+                                SafeIntentLauncher.launchRemediation(context, action)
+                            }
+                        },
+                        onRetry = harnessVm::refreshAll
+                    )
+                }
                 PingLynxRoute.Settings -> PingLynxSettingsScreen(
                     state = settingsState, onBack = { currentRoute = lastTab.route },
                     onSearchChange = onSettingsSearch, onToggleSection = onSettingsToggleSection,
@@ -365,7 +406,8 @@ fun PingLynxAppShell(
                     onResetSection = onSettingsResetSection, onResetAll = onSettingsResetAll,
                     onPickSafFolder = onMapperPickSaf, onExportBackupJson = onSettingsExportBackup,
                     onImportBackupJson = onSettingsImportBackup, onExportCrashLogs = onSettingsExportLogs,
-                    onRefreshPreflight = onRefreshPreflight, onDisableThrottle = onDisableThrottle
+                    onRefreshPreflight = onRefreshPreflight, onDisableThrottle = onDisableThrottle,
+                    onOpenEngineHarness = { currentRoute = PingLynxRoute.EngineHarness }
                 )
             }
         }
@@ -389,8 +431,11 @@ fun PingLynxAppShell(
 @Composable
 private fun CompactTopBar(
     status: StatusDashboardUiState, preflight: PreflightReport,
-    onTapSsid: () -> Unit, onTapPreflight: () -> Unit, onTapAi: () -> Unit, onOpenSettings: () -> Unit
+    onTapSsid: () -> Unit, onTapPreflight: () -> Unit, onTapAi: () -> Unit, onOpenSettings: () -> Unit,
+    onOpenEngineHarness: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val isDebug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val ext = PingLynxThemeTokens.colors; val cs = MaterialTheme.colorScheme
     val link = status.snapshot?.activeLink
     val ssidColor = link?.let { RfColorRamp.dbmToColor(it.rssiDbm.toDouble(), ext.heatmapPalette) } ?: cs.onSurfaceVariant
@@ -408,11 +453,33 @@ private fun CompactTopBar(
                     Box(Modifier.size(8.dp).clip(CircleShape).background(pfColor))
                     Text(if (preflight.blockingCount > 0) "${preflight.blockingCount}!" else if (preflight.warningCount > 0) "${preflight.warningCount}" else "OK", style = MonoNumericStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = pfColor)
                 }
+                if (isDebug && onOpenEngineHarness != null) {
+                    Row(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(14.dp))
+                            .background(cs.surfaceContainerHigh)
+                            .border(0.8.dp, ext.accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenEngineHarness)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("M0-7", style = MonoNumericStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = ext.accentCyan)
+                    }
+                }
                 IconButton(onClick = onTapAi, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.AutoAwesome, contentDescription = "PingLynx AI", tint = ext.accentCyan) }
                 IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Settings, contentDescription = "Paramètres", tint = cs.onSurface) }
             }
             HorizontalDivider(color = ext.hudBorder, thickness = 0.5.dp)
         }
+    }
+}
+
+private fun copyHarnessReport(context: Context, report: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    if (cm != null) {
+        cm.setPrimaryClip(ClipData.newPlainText("PingLynx Engine Harness Report", report))
+        Toast.makeText(context, "Rapport diagnostic copié", Toast.LENGTH_SHORT).show()
+    } else {
+        Toast.makeText(context, "Presse-papiers indisponible", Toast.LENGTH_SHORT).show()
     }
 }
 

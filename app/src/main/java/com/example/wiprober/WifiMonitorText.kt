@@ -87,6 +87,10 @@ internal class WifiMonitorText(private val context: Context) {
         WifiIeFactKind.VHT_OPERATION -> R.string.monitor_ie_vht_op_value
         WifiIeFactKind.VENDOR -> R.string.monitor_ie_vendor_value
         WifiIeFactKind.RSN -> R.string.monitor_ie_rsn_value
+        WifiIeFactKind.MOBILITY_DOMAIN,
+        WifiIeFactKind.FAST_BSS_TRANSITION,
+        WifiIeFactKind.RM_CAPABILITIES,
+        WifiIeFactKind.EXT_CAPABILITIES -> return values.filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { context.getString(R.string.monitor_unknown) }
     }, *values.toTypedArray())
     }
 

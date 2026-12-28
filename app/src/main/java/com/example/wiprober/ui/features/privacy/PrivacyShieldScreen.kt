@@ -342,6 +342,7 @@ private fun IrInspectionTab() {
     val controller = remember { IrCameraController(ctx) }
     var active by remember { mutableStateOf(false) }
     var analysis by remember { mutableStateOf<IrFrameAnalysis?>(null) }
+    var irStatusError by remember { mutableStateOf<String?>(null) }
     var checkedItems by remember { mutableStateOf(emptySet<Int>()) }
     val bitmap = remember { Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888) }
     val ext = PingLynxThemeTokens.colors
@@ -349,9 +350,15 @@ private fun IrInspectionTab() {
 
     DisposableEffect(active, owner) {
         if (active) {
-            controller.start(owner) { res ->
+            val started = controller.start(owner) { res ->
                 bitmap.setPixels(res.falseColorArgb, 0, res.gridWidth, 0, 0, res.gridWidth, res.gridHeight)
                 analysis = res
+            }
+            if (!started) {
+                active = false
+                irStatusError = "Caméra indisponible ou permission refusée"
+            } else {
+                irStatusError = null
             }
         }
         onDispose { controller.stop() }
@@ -359,12 +366,18 @@ private fun IrInspectionTab() {
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
+            val currentAnalysis = analysis
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    if (analysis != null) "Hotspots IR: ${analysis!!.hotspots.size} (max ${analysis!!.maxLuma})" else "Caméra IR fausse couleur",
+                    if (currentAnalysis != null) "Hotspots IR: ${currentAnalysis.hotspots.size} (max ${currentAnalysis.maxLuma})" else "Caméra IR fausse couleur",
                     style = MonoNumericStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 )
                 Button(onClick = { active = !active }) { Text(if (active) "Arrêter" else "Démarrer") }
+            }
+        }
+        irStatusError?.let { err ->
+            item {
+                Text(err, style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
         }
         item {

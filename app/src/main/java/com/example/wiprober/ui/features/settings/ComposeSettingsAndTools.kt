@@ -1,6 +1,11 @@
 package com.example.wiprober.ui.features.settings
 
+import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.wiprober.core.diagnostics.CrashAndLogManager
+import com.example.wiprober.core.system.safeStartActivity
 import com.example.wiprober.data.db.AppDatabase
 import com.example.wiprober.data.db.SpeedtestMode
 import com.example.wiprober.engine.network.SpeedtestEngine
@@ -58,12 +65,18 @@ fun PingLynxSettingsScreen(
     onImportBackupJson: () -> Unit,
     onExportCrashLogs: () -> Unit,
     onRefreshPreflight: () -> Unit,
-    onDisableThrottle: () -> Unit
+    onDisableThrottle: () -> Unit,
+    onOpenEngineHarness: (() -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val ext = PingLynxThemeTokens.colors
+    val ctx = LocalContext.current
     val s = state.settings
     var showResetConfirm by remember { mutableStateOf(false) }
+    var purgeFeedback by remember { mutableStateOf<String?>(null) }
+    val activityPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        onRefreshPreflight()
+    }
 
     Column(Modifier.fillMaxSize().background(cs.background)) {
         Row(
@@ -145,9 +158,46 @@ fun PingLynxSettingsScreen(
                                             OutlinedButton(onClick = onRefreshPreflight, modifier = Modifier.weight(1f)) { Text("Re-vérifier") }
                                             Button(onClick = onDisableThrottle, modifier = Modifier.weight(1f)) { Text("Anti-bridage") }
                                         }
+                                        if (pf != null && !pf.snapshot.ignoringBatteryOptimizations) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val primary = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                                        .setData(Uri.parse("package:${ctx.packageName}"))
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    val fallback = SystemPreflightEngine.batteryOptimizationSettingsIntent()
+                                                    ctx.safeStartActivity(primary, fallback)
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Exemption batterie (1 clic)") }
+                                        }
+                                        if (pf != null && !pf.snapshot.activityRecognitionGranted) {
+                                            OutlinedButton(
+                                                onClick = { activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Autoriser reconnaissance d'activité (pas)") }
+                                        }
+                                        if (onOpenEngineHarness != null) {
+                                            FilledTonalButton(
+                                                onClick = onOpenEngineHarness,
+                                                modifier = Modifier.fillMaxWidth().height(44.dp)
+                                            ) {
+                                                Text("Banc d'Essai Moteurs (M0–M7)")
+                                            }
+                                        }
                                     }
                                     SettingsSection.WIFI_SPECTRUM -> {
                                         SettingSwitch("Résolution vendeur OUI offline", s.resolveOuiVendors) { v -> onUpdateSettings { it.copy(resolveOuiVendors = v) } }
+                                        SettingSwitch("Regroupement bornes multi-BSSID", s.groupMultiBssidAps) { v -> onUpdateSettings { it.copy(groupMultiBssidAps = v) } }
+                                        Text("Intervalle de scan : ${s.scanIntervalMs} ms", style = MonoNumericStyle.copy(fontSize = 11.sp))
+                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf(500L, 1_000L, 1_500L, 2_000L, 3_000L, 5_000L).forEach { interval ->
+                                                FilterChip(
+                                                    selected = s.scanIntervalMs == interval,
+                                                    onClick = { onUpdateSettings { it.copy(scanIntervalMs = interval) } },
+                                                    label = { Text("$interval ms", maxLines = 1) }
+                                                )
+                                            }
+                                        }
                                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             listOf(RfBand.GHZ_2_4 to "2.4 GHz", RfBand.GHZ_5 to "5 GHz", RfBand.GHZ_6 to "6 GHz").forEach { (b, lbl) ->
                                                 val sel = b in s.enabledBands
@@ -184,6 +234,27 @@ fun PingLynxSettingsScreen(
                                     SettingsSection.TRACKING -> {
                                         SettingSwitch("Garder l'écran allumé", s.keepScreenOn) { v -> onUpdateSettings { it.copy(keepScreenOn = v) } }
                                         SettingSwitch("Compensation anti-métal PDR", s.antiMetalGyroOnly) { v -> onUpdateSettings { it.copy(antiMetalGyroOnly = v) } }
+                                        Text("Longueur de pas : ${s.stepLengthCm} cm", style = MonoNumericStyle.copy(fontSize = 11.sp))
+                                        Slider(
+                                            value = s.stepLengthCm.toFloat(),
+                                            onValueChange = { v -> onUpdateSettings { it.copy(stepLengthCm = v.toInt().coerceIn(50, 100)) } },
+                                            valueRange = 50f..100f
+                                        )
+                                        Text("Mode de tracking par défaut", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf(
+                                                TrackingMode.AUTO_AR_VIO_PDR to "AUTO (AR/VIO/PDR)",
+                                                TrackingMode.AUTO_AR_PDR to "ARCore Live",
+                                                TrackingMode.NATIVE_VIO to "VIO Caméra",
+                                                TrackingMode.PDR_ONLY to "PDR"
+                                            ).forEach { (mode, label) ->
+                                                FilterChip(
+                                                    selected = s.trackingMode == mode,
+                                                    onClick = { onUpdateSettings { it.copy(trackingMode = mode) } },
+                                                    label = { Text(label, maxLines = 1) }
+                                                )
+                                            }
+                                        }
                                     }
                                     SettingsSection.RF_HEATMAP -> {
                                         Text("Palette Heatmap RF", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
@@ -247,6 +318,15 @@ fun PingLynxSettingsScreen(
                                             }
                                         }
                                         OutlinedButton(onClick = onExportCrashLogs, modifier = Modifier.fillMaxWidth()) { Text("Exporter journaux diagnostics") }
+                                        OutlinedButton(
+                                            onClick = {
+                                                val dir = java.io.File(ctx.filesDir, CrashAndLogManager.LOG_DIR_NAME)
+                                                val removed = CrashAndLogManager.purgeOldCrashFiles(dir, currentVersionCode = null)
+                                                purgeFeedback = "$removed ancien(s) crash(s) purgé(s)."
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Purger anciens crashs") }
+                                        purgeFeedback?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = ext.statusOk) }
                                     }
                                 }
                                 TextButton(onClick = { onResetSection(section) }, modifier = Modifier.align(Alignment.End)) {

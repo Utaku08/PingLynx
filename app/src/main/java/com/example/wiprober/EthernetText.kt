@@ -70,14 +70,22 @@ internal class EthernetText(private val context: Context) {
         val result = report.checks[check] ?: EthernetResult(EthernetStatus.WAIT)
         val attempts = result.attempts
         val last = attempts.lastOrNull()
+        val resultIssue = result.issue
+        val lastIssue = last?.issue
         val value = when {
             result.status == EthernetStatus.DENIED -> s(R.string.ethernet_denied)
-            result.issue != null -> issue(result.issue)
+            resultIssue != null -> issue(resultIssue)
             last == null -> s(result.status.label())
-            last.method == EthernetMethod.TCP53 && last.issue == EthernetIssue.REFUSED -> s(R.string.ethernet_tcp_reply)
-            last.issue != null -> issue(last.issue)
-            last.http != null -> s(R.string.ethernet_status, last.http)
-            last.millis != null -> ms(last.millis)
+            last.method == EthernetMethod.TCP53 && lastIssue == EthernetIssue.REFUSED -> s(R.string.ethernet_tcp_reply)
+            lastIssue != null -> issue(lastIssue)
+            last.http != null -> {
+                val httpCode = last.http
+                s(R.string.ethernet_status, httpCode ?: 0)
+            }
+            last.millis != null -> {
+                val millisVal = last.millis
+                ms(millisVal ?: 0.0)
+            }
             else -> s(result.status.label())
         }
         val details = attempts.map { attempt ->
@@ -88,9 +96,11 @@ internal class EthernetText(private val context: Context) {
                 else -> null
             }
             val target = if (method == null) attempt.target else pair(attempt.target, s(method))
+            val attemptIssue = attempt.issue
+            val attemptMillis = attempt.millis
             when {
-                attempt.issue != null && issue(attempt.issue) != value -> pair(target, issue(attempt.issue))
-                attempts.size > 1 && attempt !== last && attempt.millis != null -> pair(target, ms(attempt.millis))
+                attemptIssue != null && issue(attemptIssue) != value -> pair(target, issue(attemptIssue))
+                attempts.size > 1 && attempt !== last && attemptMillis != null -> pair(target, ms(attemptMillis))
                 else -> target
             }
         }

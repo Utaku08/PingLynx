@@ -6,6 +6,7 @@ import com.example.wiprober.data.db.KnownDevice
 import com.example.wiprober.data.db.KnownDeviceTrust
 import com.example.wiprober.engine.guard.NetworkGuardDiffEngine
 import com.example.wiprober.engine.guard.NetworkGuardSchedulePolicy
+import com.example.wiprober.engine.security.toGuardObservation
 import com.example.wiprober.engine.network.DeviceClassificationInput
 import com.example.wiprober.engine.network.DeviceClassifierEngine
 import com.example.wiprober.engine.network.DeviceType
@@ -241,14 +242,14 @@ class Phase11GuardAndPrivacyTest {
     @Test
     fun networkGuardDiff_detectsBaselineSeedUnknownJoinAndWatchedOffline() {
         val gw = DiscoveredLanHost("192.168.1.1", "AA:00:00:00:00:01", "router", "MikroTik", openPorts = setOf(53, 80))
-        val seed = NetworkGuardDiffEngine.reconcile("OfficeWiFi", emptyList(), listOf(gw), nowMs = 1_000L)
+        val seed = NetworkGuardDiffEngine.reconcile("OfficeWiFi", emptyList(), listOf(gw.toGuardObservation()), nowMs = 1_000L)
         assertTrue(seed.seededBaseline)
         assertTrue(seed.unknownJoined.isEmpty())
         assertEquals(KnownDeviceTrust.TRUSTED, seed.updatedDevices.first().trust)
 
         val watchedGw = seed.updatedDevices.first().copy(watched = true)
         val intruder = DiscoveredLanHost("192.168.1.77", "DE:AD:BE:EF:00:99", "cam-x", "Hikvision", openPorts = setOf(554))
-        val diff = NetworkGuardDiffEngine.reconcile("OfficeWiFi", listOf(watchedGw), listOf(intruder), nowMs = 60_000L)
+        val diff = NetworkGuardDiffEngine.reconcile("OfficeWiFi", listOf(watchedGw), listOf(intruder.toGuardObservation()), nowMs = 60_000L)
         assertFalse(diff.seededBaseline)
         assertEquals(1, diff.unknownJoined.size)
         assertEquals(1, diff.watchedOffline.size)

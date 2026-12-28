@@ -256,21 +256,7 @@ class MapperSettingsViewModel(
         }
     }
 
-    private fun buildCrashLogBundle(dir: File): String {
-        val sb = StringBuilder("=== PingLynx Diagnostics Bundle ===\n")
-        if (!dir.isDirectory) return sb.append("Aucun journal disponible.\n").toString()
-        val files = dir.listFiles()
-            ?.filter { it.isFile && (it.name == CrashAndLogManager.LOG_FILE_NAME || it.name == CrashAndLogManager.BACKUP_LOG_FILE_NAME || it.name.startsWith(CrashAndLogManager.CRASH_PREFIX)) }
-            ?.sortedByDescending { it.lastModified() }
-            .orEmpty()
-        if (files.isEmpty()) return sb.append("Aucun journal trouvé.\n").toString()
-        files.forEach { file ->
-            sb.append("\n--- ").append(file.name).append(" ---\n")
-            runCatching { sb.append(file.readText(StandardCharsets.UTF_8)) }
-                .onFailure { sb.append("[erreur lecture: ").append(it.message).append("]\n") }
-        }
-        return sb.toString()
-    }
+    private fun buildCrashLogBundle(dir: File): String = CrashAndLogManager.buildDiagnosticsBundle(dir)
 
     private fun presetLabel(preset: SettingsPreset): String = when (preset) {
         SettingsPreset.METAL_WAREHOUSE -> "Entrepôt Métal"

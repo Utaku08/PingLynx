@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 
 internal enum class WifiMonitorStatus { WAITING, SCANNING, UPDATED, REJECTED, TIMEOUT, UNAVAILABLE }
 internal data class WifiNetworkSelection(val network: WifiNetworkSnapshot, val selectedAtMillis: Long)
+internal data class MonitorRadioReading(val connection: WifiConnectionSnapshot?, val phase: String?)
 internal data class WifiMonitorState(
     val running: Boolean = true,
     val pane: MonitorPane = MonitorPane.BSSIDS,

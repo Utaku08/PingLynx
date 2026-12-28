@@ -127,11 +127,6 @@ class MainActivity : ComponentActivity() {
                         if (ev is SettingsEvent.Toast) Toast.makeText(this@MainActivity, ev.message, Toast.LENGTH_SHORT).show()
                     }
                 }
-                launch {
-                    analyzerVm.bleEngine.observe(analyzerVm.settingsRepo.settings).collect { snap ->
-                        analyzerVm.onBleSnapshot(snap)
-                    }
-                }
             }
         }
 

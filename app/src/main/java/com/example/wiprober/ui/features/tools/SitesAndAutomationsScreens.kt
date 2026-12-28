@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.wiprober.core.system.safeStartActivity
 import com.example.wiprober.data.db.AppDatabase
 import com.example.wiprober.engine.tools.*
 import com.example.wiprober.ui.theme.MonoNumericStyle
@@ -61,7 +62,7 @@ fun SitesMonitorScreen(
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showDataUsageFirst) {
-                item { DataUsageCard(usageSnapshot, onRequestPermission = { ctx.startActivity(usageEngine.buildUsageAccessSettingsIntent(ctx)) }, onRefresh = { scope.launch { usageSnapshot = usageEngine.queryUsage(ctx) } }) }
+                item { DataUsageCard(usageSnapshot, onRequestPermission = { ctx.safeStartActivity(usageEngine.buildUsageAccessSettingsIntent(ctx)) }, onRefresh = { scope.launch { usageSnapshot = usageEngine.queryUsage(ctx) } }) }
             }
 
             item {
@@ -115,7 +116,7 @@ fun SitesMonitorScreen(
             }
 
             if (!showDataUsageFirst) {
-                item { DataUsageCard(usageSnapshot, onRequestPermission = { ctx.startActivity(usageEngine.buildUsageAccessSettingsIntent(ctx)) }, onRefresh = { scope.launch { usageSnapshot = usageEngine.queryUsage(ctx) } }) }
+                item { DataUsageCard(usageSnapshot, onRequestPermission = { ctx.safeStartActivity(usageEngine.buildUsageAccessSettingsIntent(ctx)) }, onRefresh = { scope.launch { usageSnapshot = usageEngine.queryUsage(ctx) } }) }
             }
         }
     }

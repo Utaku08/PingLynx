@@ -10,7 +10,7 @@ internal object WifiNetworkDetailsText {
         return buildString {
             appendLine("${s(R.string.monitor_ssid)}: ${t.ssid(network.ssid)}")
             appendLine("${s(R.string.monitor_bssid)}: ${network.bssid}")
-            network.vendor?.let { appendLine(s(R.string.monitor_vendor, it.fullName)) }
+            network.vendor?.let { appendLine(s(R.string.monitor_vendor, it)) }
             appendLine(s(R.string.monitor_dbm, network.rssi))
             appendLine(s(R.string.monitor_details_radio, network.frequencyMhz, network.channel?.toString() ?: t.unknown(),
                 t.width(network), t.frequency(network.center0Mhz), t.frequency(network.center1Mhz), t.standard(network.standard)))

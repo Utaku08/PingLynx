@@ -21,4 +21,19 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PingLynx"
-include(":app")
+include(
+    ":app",
+    ":core:core-model",
+    ":core:core-system",
+    ":core:core-storage",
+    ":core:core-ui",
+    ":engines:engine-bus",
+    ":engines:engine-radio",
+    ":engines:engine-network",
+    ":engines:engine-tracking",
+    ":engines:engine-spatial-rf",
+    ":engines:engine-security",
+    ":engines:engine-export",
+    ":engines:engine-ai",
+    ":features:feature-mapper",
+)

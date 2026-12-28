@@ -122,6 +122,19 @@ android {
 
 dependencies {
 
+    implementation(project(":core:core-model"))
+    implementation(project(":core:core-system"))
+    implementation(project(":core:core-storage"))
+    implementation(project(":core:core-ui"))
+    implementation(project(":engines:engine-bus"))
+    implementation(project(":engines:engine-radio"))
+    implementation(project(":engines:engine-network"))
+    implementation(project(":engines:engine-tracking"))
+    implementation(project(":engines:engine-spatial-rf"))
+    implementation(project(":engines:engine-security"))
+    implementation(project(":engines:engine-export"))
+    implementation(project(":engines:engine-ai"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
@@ -138,10 +151,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
-    // NetMonster Core (Apache 2.0; Maven Central groupId moved from cz.mroczis.netmonster to app.netmonster)
-    implementation("app.netmonster:core:1.3.0")
-    // JSch fork (BSD-3-Clause) for lightweight async SSH client engine.
-    implementation("com.github.mwiede:jsch:0.2.25")
     val cameraxVersion = "1.4.2"
     implementation("androidx.camera:camera-core:$cameraxVersion")
     implementation("androidx.camera:camera-camera2:$cameraxVersion")

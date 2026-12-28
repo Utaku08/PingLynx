@@ -7,10 +7,14 @@ import android.graphics.BitmapFactory
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import androidx.camera.core.Preview
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.wiprober.core.oui.OuiLookupRepository
+import com.example.wiprober.core.radio.WifiRadioCodec
 import com.example.wiprober.data.db.AppDatabase
 import com.example.wiprober.data.db.FloorSurvey
 import com.example.wiprober.data.db.SiteProject
@@ -21,8 +25,10 @@ import com.example.wiprober.engine.roaming.*
 import com.example.wiprober.mapper.engine.*
 import com.example.wiprober.mapper.engine.tracking.ArCoreAvailability
 import com.example.wiprober.mapper.engine.tracking.ArCoreOptionalProvider
+import com.example.wiprober.mapper.engine.tracking.CameraSessionOwner
 import com.example.wiprober.mapper.engine.tracking.Pose2D
 import com.example.wiprober.mapper.engine.tracking.TrackingDiagnostics
+import com.example.wiprober.mapper.engine.tracking.TrackingLifecycleState
 import com.example.wiprober.mapper.engine.tracking.TrackingOrchestrator
 import com.example.wiprober.mapper.engine.tracking.TrackingSource
 import com.example.wiprober.mapper.engine.tracking.TrackingStatus
@@ -44,22 +50,29 @@ enum class MapperBackdrop(val label: String) { CAMERA("Cam"), FLOORPLAN("Plan"),
 enum class MapperOverlayLayer(val label: String) { RSSI("RSSI"), DIFF_DB("Diff Δ"), ROAM_DROPS("Drops"), GSM("GSM") }
 enum class CompareMode(val label: String) { SIDE_BY_SIDE("Côte à côte"), OVERLAY_DIFF("Diff Δ dB") }
 
+@Immutable
 data class MapperPathPoint(val xM: Double, val yM: Double, val rssiDbm: Int? = null)
+@Immutable
 data class ImportedFloorplan(val uriString: String, val widthPx: Int, val heightPx: Int, val metersPerPixel: Double = 0.05)
+@Immutable
 data class SavedSessionInfo(val sessionId: String, val label: String, val sampleCount: Long, val distanceM: Double)
 private data class UndoEntry(val record: SessionSampleRecord, val wifiAdded: Int)
 
+@Immutable
 data class SurveyComparisonState(
     val sessionA: SavedSessionInfo, val sessionB: SavedSessionInfo,
     val gridA: HeatmapGrid, val gridB: HeatmapGrid, val diffGrid: HeatmapGrid,
     val meanDeltaDbm: Double, val mode: CompareMode = CompareMode.SIDE_BY_SIDE
 )
 
+@Immutable
 data class MapperUiState(
     val runState: MapperRunState = MapperRunState.IDLE,
     val backdrop: MapperBackdrop = MapperBackdrop.GRID,
     val activeLayer: MapperOverlayLayer = MapperOverlayLayer.RSSI,
     val trackingSource: TrackingSource = TrackingSource.PDR,
+    val trackingLifecycleState: TrackingLifecycleState = TrackingLifecycleState.IDLE,
+    val cameraOwner: CameraSessionOwner = CameraSessionOwner.NONE,
     val trackingStatus: TrackingStatus = TrackingStatus(),
     val pose: Pose2D = Pose2D(),
     val distanceM: Double = 0.0,
@@ -68,6 +81,9 @@ data class MapperUiState(
     val undoCount: Int = 0,
     val liveWifiDbm: Int? = null, val liveWifiSsid: String? = null, val liveWifiBssid: String? = null,
     val liveGsmRsrpDbm: Int? = null, val liveGsmLabel: String? = null,
+    val liveApVendors: Map<String, String> = emptyMap(),
+    val isFreshScan: Boolean = true,
+    val isOsScanThrottled: Boolean = false,
     val heatmapGrid: HeatmapGrid? = null, val compositeHeatmap: CompositeApHeatmap? = null,
     val mergeSelectedSessionIds: Set<String> = emptySet(),
     val path: List<MapperPathPoint> = emptyList(), val estimatedAps: List<EstimatedApLocation> = emptyList(),
@@ -93,6 +109,17 @@ data class MapperUiState(
         activeProject != null -> activeProject.siteName
         else -> "Site / Étage"
     }
+}
+
+/** Pure JVM policy guaranteeing Diff Δ never stays locked without an active comparison. */
+internal object MapperLayerResetPolicy {
+    fun onCloseComparison(): MapperOverlayLayer = MapperOverlayLayer.RSSI
+
+    fun onSelectLayer(requested: MapperOverlayLayer, hasComparison: Boolean): MapperOverlayLayer =
+        if (requested == MapperOverlayLayer.DIFF_DB && !hasComparison) MapperOverlayLayer.RSSI else requested
+
+    fun onStartSurvey(current: MapperOverlayLayer, hasComparison: Boolean, fromIdle: Boolean): MapperOverlayLayer =
+        if (fromIdle || (current == MapperOverlayLayer.DIFF_DB && !hasComparison)) MapperOverlayLayer.RSSI else current
 }
 
 /** UDF ViewModel for Mapper Pro UX (multi-floor, Pause/Resume, Undo, PhotoPins, Roaming MOS, AP-on-a-Stick). */
@@ -122,6 +149,11 @@ class MapperViewModel(
     private var recordJob: Job? = null
     private val recordedSamples = ArrayList<SessionSampleRecord>(256)
     private val wifiSamples = ArrayList<PositionedWifiSample>(512)
+    private val recordedRoamingEvents = ArrayList<RoamingEvent>(16)
+    private var lastConnectedWifiObs: WifiObservation? = null
+    private var lastProcessedScanMicros = 0L
+    private var lastFreshScanWallMs = 0L
+    private val ouiRepo by lazy { runCatching { OuiLookupRepository.getInstance(appContext) }.getOrNull() }
     private val undoStack = ArrayDeque<UndoEntry>()
     private var currentTransform: GeoAffineTransform? = null
     private var probedArAvailability: ArCoreAvailability = ArCoreAvailability.CHECKING
@@ -130,9 +162,14 @@ class MapperViewModel(
     init {
         viewModelScope.launch {
             currentSettings = settingsRepo.load()
-            latestDiagnostics = latestDiagnostics.copy(requestedMode = currentSettings.trackingMode.canonical())
+            val canonical = currentSettings.trackingMode.canonical()
+            latestDiagnostics = latestDiagnostics.copy(requestedMode = canonical)
+            val initialBackdrop = if (canonical == TrackingMode.AUTO_AR_VIO_PDR || canonical == TrackingMode.NATIVE_VIO) {
+                MapperBackdrop.CAMERA
+            } else MapperBackdrop.GRID
             _state.update {
                 it.copy(
+                    backdrop = initialBackdrop,
                     safTreeUri = currentSettings.safTreeUri,
                     selectedExportFormats = currentSettings.enabledExportFormats.ifEmpty { setOf(ExportFormat.HTML, ExportFormat.JSON, ExportFormat.MARKDOWN) },
                     trackingStatus = TrackingStatus.fromDiagnostics(latestDiagnostics, probedArAvailability)
@@ -141,6 +178,8 @@ class MapperViewModel(
             refreshSavedSessions(); loadProjects(); refreshArCoreAvailability()
             launch { settingsRepo.settings.collect { s -> currentSettings = s; tracking.updateSettings(s) } }
             launch { tracking.pose.collect { p -> _state.update { it.copy(pose = p, distanceM = p.distanceM, steps = p.stepCount) } } }
+            launch { tracking.cameraOwner.collect { owner -> _state.update { it.copy(cameraOwner = owner) } } }
+            launch { tracking.lifecycleState.collect { ls -> _state.update { it.copy(trackingLifecycleState = ls) } } }
             launch {
                 tracking.diagnostics.collect { d ->
                     latestDiagnostics = d
@@ -180,15 +219,24 @@ class MapperViewModel(
     fun onCameraPermissionChanged(granted: Boolean) = viewModelScope.launch {
         probedArAvailability = ArCoreOptionalProvider.probeAvailability(appContext)
         _state.update { it.copy(trackingStatus = TrackingStatus.fromDiagnostics(latestDiagnostics, probedArAvailability)) }
-        if (granted && _state.value.runState == MapperRunState.RECORDING) tracking.start(viewModelScope, currentSettings)
+        if (granted && _state.value.runState == MapperRunState.RECORDING) tracking.startTracking(currentSettings)
     }
 
     fun attachCameraLifecycle(owner: LifecycleOwner?) = tracking.attachCameraLifecycle(owner)
+    fun bindPreviewSurface(provider: Preview.SurfaceProvider?) = tracking.bindPreviewSurface(provider)
     fun selectBackdrop(backdrop: MapperBackdrop) = _state.update { it.copy(backdrop = backdrop) }
-    fun selectLayer(layer: MapperOverlayLayer) = _state.update { it.copy(activeLayer = layer) }
+    fun selectLayer(layer: MapperOverlayLayer) {
+        val resolved = MapperLayerResetPolicy.onSelectLayer(layer, _state.value.comparison != null)
+        if (layer == MapperOverlayLayer.DIFF_DB && resolved == MapperOverlayLayer.RSSI) {
+            _state.update { it.copy(activeLayer = resolved, toastMessage = "Sélectionnez 2 sessions via Diff Avant/Après") }
+            return
+        }
+        _state.update { it.copy(activeLayer = resolved) }
+    }
     fun consumeToast() = _state.update { it.copy(toastMessage = null) }
     fun setCompareMode(mode: CompareMode) = _state.update { st -> st.copy(comparison = st.comparison?.copy(mode = mode)) }
-    fun closeComparison() = _state.update { it.copy(comparison = null, activeLayer = if (it.activeLayer == MapperOverlayLayer.DIFF_DB) MapperOverlayLayer.RSSI else it.activeLayer) }
+    fun closeComparison() = _state.update { it.copy(comparison = null, activeLayer = MapperLayerResetPolicy.onCloseComparison()) }
+    fun startSurvey() = startOrResume()
     fun clearCompositeHeatmap() = _state.update { it.copy(compositeHeatmap = null) }
     fun updateSafTreeUri(uri: String?) = _state.update { it.copy(safTreeUri = uri) }
     fun toggleExportFormat(format: ExportFormat) = _state.update { st ->
@@ -249,35 +297,42 @@ class MapperViewModel(
         if (st.runState == MapperRunState.IDLE) {
             val id = "srv_${System.currentTimeMillis()}"
             activeSessionId = id; sessionCreatedAtMs = System.currentTimeMillis()
-            recordedSamples.clear(); wifiSamples.clear(); undoStack.clear(); currentTransform = null
+            recordedSamples.clear(); wifiSamples.clear(); recordedRoamingEvents.clear(); undoStack.clear()
+            lastConnectedWifiObs = null; lastProcessedScanMicros = 0L; lastFreshScanWallMs = 0L; currentTransform = null
             idwEngine.resetLive(); tracking.reset()
             _state.update {
                 it.copy(
-                    runState = MapperRunState.RECORDING, sampleCount = 0L, undoCount = 0, distanceM = 0.0, steps = 0,
+                    runState = MapperRunState.RECORDING,
+                    activeLayer = MapperLayerResetPolicy.onStartSurvey(it.activeLayer, hasComparison = false, fromIdle = true),
+                    sampleCount = 0L, undoCount = 0, distanceM = 0.0, steps = 0,
                     heatmapGrid = null, compositeHeatmap = null, path = emptyList(), estimatedAps = emptyList(),
-                    deadzones = emptyList(), anchors = emptyList(), geoRmseM = null, comparison = null
+                    deadzones = emptyList(), anchors = emptyList(), geoRmseM = null, comparison = null,
+                    isFreshScan = true, isOsScanThrottled = false
                 )
             }
             viewModelScope.launch { runCatching { sessionStore.createSession(id, sessionCreatedAtMs) } }
         } else {
             // Resume preserves pose, path, undo stack, and recorded samples seamlessly.
-            _state.update { it.copy(runState = MapperRunState.RECORDING, toastMessage = "Reprise de la marche") }
+            _state.update {
+                val safeLayer = MapperLayerResetPolicy.onStartSurvey(it.activeLayer, it.comparison != null, fromIdle = false)
+                it.copy(runState = MapperRunState.RECORDING, activeLayer = safeLayer, toastMessage = "Reprise de la marche")
+            }
         }
-        tracking.start(viewModelScope, currentSettings)
+        tracking.startTracking(currentSettings)
         recordJob?.cancel()
         recordJob = viewModelScope.launch {
-            while (isActive) { captureAndRecordSample(); delay(currentSettings.scanIntervalMs.coerceIn(750L, 10_000L)) }
+            while (isActive) { captureAndRecordSample(); delay(currentSettings.scanIntervalMs.coerceIn(500L, 10_000L)) }
         }
     }
 
     fun pause() {
         if (_state.value.runState != MapperRunState.RECORDING) return
-        recordJob?.cancel(); recordJob = null; tracking.stop()
+        recordJob?.cancel(); recordJob = null; tracking.stopTracking()
         _state.update { it.copy(runState = MapperRunState.PAUSED, toastMessage = "En pause — position conservée") }
     }
 
     fun stopSession() {
-        recordJob?.cancel(); recordJob = null; tracking.stop()
+        recordJob?.cancel(); recordJob = null; tracking.stopTracking()
         val id = activeSessionId; val snap = _state.value
         _state.update { it.copy(runState = MapperRunState.IDLE) }
         if (id != null && snap.sampleCount > 0L) {
@@ -371,6 +426,7 @@ class MapperViewModel(
         val lm = appContext.getSystemService(LocationManager::class.java)
         val loc = runCatching { lm?.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
         if (loc == null) { _state.update { it.copy(toastMessage = "Aucun fix GPS récent disponible") }; return }
+        tracking.ingestGpsFix(loc.latitude, loc.longitude, loc.accuracy, loc.time)
         addGpsAnchor(loc.latitude, loc.longitude)
     }
 
@@ -428,7 +484,7 @@ class MapperViewModel(
             val st = _state.value
             val summary = SessionSummary(id, sessionCreatedAtMs.takeIf { it > 0L } ?: System.currentTimeMillis(), System.currentTimeMillis(), samples.size.toLong(), st.steps, st.distanceM, st.anchors, st.estimatedAps, emptyList())
             runCatching {
-                exportManager.exportBundle(appContext, StructuredReportInput(id, samples, st.anchors, summary, currentSettings, preflight, deviceModel = Build.MODEL), templateHtml, st.selectedExportFormats, st.safTreeUri) { p -> _state.update { it.copy(exportMessage = "${p.completed}/${p.total} · ${p.format}") } }
+                exportManager.exportBundle(appContext, StructuredReportInput(id, samples, st.anchors, summary, currentSettings, preflight, roamingEvents = recordedRoamingEvents.toList(), deviceModel = Build.MODEL), templateHtml, st.selectedExportFormats, st.safTreeUri) { p -> _state.update { it.copy(exportMessage = "${p.completed}/${p.total} · ${p.format}") } }
             }.onSuccess { out ->
                 runCatching { AppDatabase.getInstance(appContext).surveyIndexDao().insert(SurveyIndexRecord(siteName = id, startTs = summary.createdAtMs, distanceM = st.distanceM, apCount = st.estimatedAps.size, deadzoneCount = st.deadzones.size, exportDir = out.destinationLabel)) }
                 _state.update { it.copy(isExporting = false, lastExportResult = out, exportMessage = "Exporté (${out.artifacts.size} fichiers) → ${out.destinationLabel}") }
@@ -474,6 +530,21 @@ class MapperViewModel(
         val seq = recordedSamples.size.toLong() + 1L
         val record = SessionSampleRecord(seq, pose.xM, pose.yM, pose.yawRad, sample)
         recordedSamples.add(record); sessionStore.enqueueSample(id, record)
+        val connected = sample.wifi.firstOrNull { it.isConnected }
+        val prevConnected = lastConnectedWifiObs
+        if (connected != null && prevConnected != null && !prevConnected.bssid.equals(connected.bssid, ignoreCase = true)) {
+            recordedRoamingEvents += RoamingEvent(
+                timestampMs = sample.timestampMs,
+                fromBssid = prevConnected.bssid,
+                toBssid = connected.bssid,
+                ssid = connected.ssid.ifBlank { prevConnected.ssid },
+                latencyMs = (sample.timestampMs - lastFreshScanWallMs).coerceAtLeast(0L),
+                dropped = false,
+                fromRssiDbm = prevConnected.rssiDbm,
+                toRssiDbm = connected.rssiDbm
+            )
+        }
+        if (connected != null) lastConnectedWifiObs = connected
         for (obs in sample.wifi) wifiSamples.add(PositionedWifiSample(pose.xM, pose.yM, obs))
         if (undoStack.size >= 128) undoStack.removeFirst()
         undoStack.addLast(UndoEntry(record, sample.wifi.size))
@@ -484,9 +555,35 @@ class MapperViewModel(
     }
 
     private fun updateHudFromSample(sample: RfSample) {
+        val nowMs = sample.timestampMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+        val maxTsMicros = sample.wifi.maxOfOrNull { it.seenAtMicros } ?: 0L
+        val fresh = if (maxTsMicros > 0L) maxTsMicros > lastProcessedScanMicros else sample.isFreshScan
+        if (fresh) {
+            if (maxTsMicros > 0L) lastProcessedScanMicros = maxTsMicros
+            lastFreshScanWallMs = nowMs
+        } else if (lastFreshScanWallMs == 0L) {
+            lastFreshScanWallMs = nowMs
+        }
+        val throttleWindowMs = maxOf(2L * currentSettings.scanIntervalMs, 6_000L)
+        val throttled = sample.isOsScanThrottled || (!fresh && (nowMs - lastFreshScanWallMs) > throttleWindowMs)
         val wifi = sample.wifi.firstOrNull { it.isConnected } ?: sample.wifi.firstOrNull()
         val cell = sample.cells.firstOrNull { it.isRegistered } ?: sample.cells.firstOrNull()
-        _state.update { it.copy(liveWifiDbm = wifi?.rssiDbm, liveWifiSsid = wifi?.ssid?.ifBlank { null }, liveWifiBssid = wifi?.bssid, liveGsmRsrpDbm = cell?.primarySignalDbm, liveGsmLabel = cell?.let { c -> "${c.tech.name.take(3)} ${c.operator.take(8)}" }) }
+        val vendors = if (currentSettings.resolveOuiVendors && ouiRepo != null) {
+            val map = HashMap<String, String>(sample.wifi.size)
+            for (obs in sample.wifi) {
+                val b = WifiRadioCodec.normalizeBssid(obs.bssid) ?: continue
+                ouiRepo?.lookupVendor(b, true)?.let { map[b] = it }
+            }
+            map
+        } else emptyMap()
+        _state.update {
+            it.copy(
+                liveWifiDbm = wifi?.rssiDbm, liveWifiSsid = wifi?.ssid?.ifBlank { null }, liveWifiBssid = wifi?.bssid,
+                liveGsmRsrpDbm = cell?.primarySignalDbm, liveGsmLabel = cell?.let { c -> "${c.tech.name.take(3)} ${c.operator.take(8)}" },
+                liveApVendors = if (vendors.isNotEmpty()) it.liveApVendors + vendors else it.liveApVendors,
+                isFreshScan = fresh, isOsScanThrottled = throttled
+            )
+        }
     }
 
     private suspend fun reloadPhotoPins(projectId: String, floorId: String?) {
@@ -505,7 +602,7 @@ class MapperViewModel(
         (sample.wifi.firstOrNull { it.isConnected } ?: sample.wifi.firstOrNull())?.rssiDbm
             ?: (sample.cells.firstOrNull { it.isRegistered } ?: sample.cells.firstOrNull())?.primarySignalDbm
 
-    override fun onCleared() { simJob?.cancel(); recordJob?.cancel(); roamingEngine.stop(); tracking.stop(); sessionStore.close(); super.onCleared() }
+    override fun onCleared() { simJob?.cancel(); recordJob?.cancel(); roamingEngine.stop(); tracking.stopTracking(); sessionStore.close(); super.onCleared() }
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

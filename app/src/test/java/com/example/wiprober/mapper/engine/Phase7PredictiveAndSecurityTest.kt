@@ -1,6 +1,5 @@
 package com.example.wiprober.mapper.engine
 
-import com.example.wiprober.core.dispatchers.FixedDispatcherProvider
 import com.example.wiprober.engine.predictive.ApCatalog
 import com.example.wiprober.engine.predictive.PlacedAp
 import com.example.wiprober.engine.predictive.PredictiveConfig
@@ -27,7 +26,7 @@ import org.junit.Test
 /** Deterministic Phase 7 JVM unit tests: predictive RF, directional beam, wall loss, security audit & channel rating. */
 class Phase7PredictiveAndSecurityTest {
 
-    private val engine = WallAttenuationEngine(FixedDispatcherProvider(Dispatchers.Unconfined))
+    private val engine = WallAttenuationEngine(Dispatchers.Unconfined)
 
     @Test
     fun u7OutdoorDirectionalFrontBackRollOffEnforces20dBRejection() = runBlocking {
