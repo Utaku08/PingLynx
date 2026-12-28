@@ -37,4 +37,5 @@ include(
     ":engines:engine-ai",
     ":features:feature-mapper",
     ":features:feature-settings",
+    ":features:feature-dashboard",
 )
