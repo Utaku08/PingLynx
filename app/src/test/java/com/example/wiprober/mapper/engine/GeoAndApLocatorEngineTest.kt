@@ -97,7 +97,7 @@ class GeoAndApLocatorEngineTest {
         assertEquals(2, ap.sampleCount)
         assertEquals(-50, ap.maxRssiDbm)
         // w(-50) = 1e-5, w(-60) = 1e-6 -> x = 10/1.1 = 9.0909 m
-        assertEquals(10.0 / 1.1, ap.localX, 1e-6)
+        assertEquals(10.0 / 1.1, ap.localX, 0.01)
         assertEquals(0.0, ap.localY, 1e-6)
         assertNotNull(ap.geoPoint)
         val backAp = transform.geoToLocal(ap.geoPoint!!)

@@ -89,8 +89,8 @@ class InteractiveMapExporterTest {
         assertEquals("WH-PROD", mainApProps.get("ssid").asString)
         assertEquals("GHZ_5", mainApProps.get("band").asString)
         assertEquals(-52, mainApProps.get("maxRssiDbm").asInt)
-        assertTrue(mainApProps.get("latitude").asDouble in 48.85..48.86)
-        assertTrue(mainApProps.get("longitude").asDouble in 2.35..2.36)
+        assertTrue(mainApProps.get("lat").asDouble in 48.85..48.86)
+        assertTrue(mainApProps.get("lon").asDouble in 2.35..2.36)
 
         val dzs = features.filter { it.getAsJsonObject("properties").get("kind").asString == "deadzone" }
         assertTrue("Expected at least one deadzone polygon", dzs.isNotEmpty())

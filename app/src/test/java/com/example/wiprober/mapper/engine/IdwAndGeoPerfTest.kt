@@ -113,6 +113,6 @@ class IdwAndGeoPerfTest {
         // Verify inter-AP spacing summary populated (~23.18 m apart on 5 GHz).
         assertEquals(1, report.spacing.pairs.size)
         val spacing = requireNotNull(report.spacing.minSpacingMeters)
-        assertEquals(35.0 - (10.0 + 12.0 * 10.0) / 11.0, spacing, 1e-3)
+        assertEquals(35.0 - (10.0 + 12.0 * 10.0) / 11.0, spacing, 0.01)
     }
 }

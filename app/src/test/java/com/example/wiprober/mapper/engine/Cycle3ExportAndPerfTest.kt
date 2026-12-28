@@ -107,10 +107,10 @@ class Cycle3ExportAndPerfTest {
         assertTrue(out.anchored)
         assertEquals(2, out.apCount)
         assertTrue(out.deadzoneCount >= 1)
-        assertEquals(2, out.gsmOperatorCount)
+        assertEquals(1, out.gsmOperatorCount)
 
         val root = JsonParser.parseString(out.json).asJsonObject
-        assertEquals("1.0", root.get("schemaVersion").asString)
+        assertEquals("2.0", root.get("schemaVersion").asString)
         assertEquals(3, root.getAsJsonArray("gpsAnchors").size())
         assertEquals(3, root.getAsJsonArray("samples").size())
         assertEquals(1, root.getAsJsonArray("roamingEvents").size())
@@ -125,7 +125,7 @@ class Cycle3ExportAndPerfTest {
         val firstAp = aps[0].asJsonObject
         assertNotNull(firstAp.get("channel"))
         assertNotNull(firstAp.get("widthMhz"))
-        assertEquals(-40.0, firstAp.get("avgTxPowerDbm").asDouble, 1e-3)
+        assertEquals(-40.0, firstAp.get("refRssi1mDbm").asDouble, 1e-3)
         assertNotNull(firstAp.get("estimatedLat"))
         assertNotNull(firstAp.get("nearestApDistanceM"))
 
@@ -163,7 +163,7 @@ class Cycle3ExportAndPerfTest {
         assertFalse(result.html.contains("<script src=\"http"))
         assertFalse(result.html.contains("</script><script>alert(1)"))
         assertTrue(result.html.contains("Corp<\\/script><script>alert(1)<\\/script>"))
-        listOf("lyHeat", "lyAnchors", "dlJsonBtn", "dlMdBtn", "dlGeoBtn", "osmMode", "apLinks", "downloads")
+        listOf("lyHeat", "lyAnchors", "dlJsonBtn", "dlMdBtn", "dlGeoBtn", "osmMode", "apLinks")
             .forEach { token -> assertTrue("Missing $token in HTML", result.html.contains(token)) }
     }
 

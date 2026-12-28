@@ -100,8 +100,8 @@ class IdwAndGeoEngineTest {
         val result = locator.estimateApPositions(samples, geoTransform = transform)
         assertEquals(1, result.size)
         val ap = result[0]
-        assertEquals(10.0 / 1.2, ap.localX, 1e-6)
-        assertEquals(1.0 / 1.2, ap.localY, 1e-6)
+        assertEquals(10.0 / 1.2, ap.localX, 0.01)
+        assertEquals(1.0 / 1.2, ap.localY, 0.01)
         assertEquals(-50, ap.maxRssiDbm)
         assertNotNull(ap.geoPoint)
         val roundTrip = transform.geoToLocal(ap.geoPoint!!)

@@ -132,7 +132,7 @@ class EndToEndExportPipelineTest {
         assertEquals(input.samples.size, out.sampleCount)
 
         val root = JsonParser.parseString(out.json).asJsonObject
-        assertEquals("1.0", root.get("schemaVersion").asString)
+        assertEquals("2.0", root.get("schemaVersion").asString)
 
         val walk = root.getAsJsonObject("walkSummary")
         assertEquals(157.0, walk.get("totalDistanceM").asDouble, 0.5)
@@ -146,11 +146,11 @@ class EndToEndExportPipelineTest {
             val ap = el.asJsonObject
             assertNotNull(ap.get("bssid"))
             assertNotNull(ap.get("ssid"))
-            assertNotNull(ap.get("vendor"))
+            assertNotNull(ap.get("ouiVendor"))
             assertNotNull(ap.get("channel"))
             assertNotNull(ap.get("widthMhz"))
             assertNotNull(ap.get("maxRssiDbm"))
-            assertEquals(-40.0, ap.get("avgTxPowerDbm").asDouble, 1e-3)
+            assertEquals(-40.0, ap.get("refRssi1mDbm").asDouble, 1e-3)
             assertNotNull(ap.get("estimatedLat"))
             assertNotNull(ap.get("estimatedLon"))
             assertNotNull(ap.get("estimatedRangeM"))
@@ -188,7 +188,7 @@ class EndToEndExportPipelineTest {
             "## Roaming Issues Log",
             "Cisco",
             "Ubiquiti",
-            "TxPower",
+            "EIRP",
             "157.00 m",
             "48.85"
         ).forEach { token -> assertTrue("Missing '$token' in Markdown", out.markdown.contains(token)) }
@@ -223,7 +223,7 @@ class EndToEndExportPipelineTest {
         listOf(
             "lyHeat", "lyDz", "lyAps", "lyGsm", "lyPath", "lyAnchors",
             "bandFilter", "ssidFilter", "osmMode", "dlJsonBtn", "dlMdBtn", "dlGeoBtn",
-            "apLinks", "downloads", "Wi-Fi 2.4 GHz", "GSM 4G/5G", "Zones mortes"
+            "apLinks", "Wi-Fi 2.4 GHz", "GSM 4G/5G", "Zones mortes"
         ).forEach { token -> assertTrue("Missing '$token' in HTML", result.html.contains(token)) }
 
         val geo = JsonParser.parseString(result.geoJson).asJsonObject
