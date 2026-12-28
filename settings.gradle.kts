@@ -45,4 +45,5 @@ include(
     ":features:feature-privacy-shield",
     ":features:feature-lan-discovery",
     ":features:feature-sysadmin-tools",
+    ":features:feature-ai-assistant",
 )
