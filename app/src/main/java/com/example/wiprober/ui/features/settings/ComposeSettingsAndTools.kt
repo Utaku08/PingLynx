@@ -26,7 +26,7 @@ import com.example.wiprober.engine.network.SpeedtestProgress
 import com.example.wiprober.mapper.engine.MapperSettings
 import com.example.wiprober.mapper.engine.PreflightReport
 import com.example.wiprober.ui.features.analyzer.AnalyzerUiState
-import com.example.wiprober.ui.features.dashboard.StatusDashboardUiState
+import io.pinglynx.feature.dashboard.StatusDashboardUiState
 import com.example.wiprober.ui.theme.MonoNumericStyle
 import com.example.wiprober.ui.theme.PingLynxThemeTokens
 import java.util.Locale

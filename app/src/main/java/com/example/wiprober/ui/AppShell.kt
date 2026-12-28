@@ -48,8 +48,8 @@ import io.pinglynx.feature.settings.SettingsUiState
 import com.example.wiprober.ui.components.SpectrumChannelView
 import com.example.wiprober.ui.features.ai.*
 import com.example.wiprober.ui.features.analyzer.*
-import com.example.wiprober.ui.features.dashboard.StatusDashboardScreen
-import com.example.wiprober.ui.features.dashboard.StatusDashboardUiState
+import io.pinglynx.feature.dashboard.StatusDashboardRoute
+import io.pinglynx.feature.dashboard.StatusDashboardUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
 import com.example.wiprober.ui.features.discovery.Topology3DCanvas
 import com.example.wiprober.ui.features.guard.NetworkGuardScreen
@@ -243,7 +243,7 @@ fun PingLynxAppShell(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (currentRoute) {
-                PingLynxRoute.Statut -> StatusDashboardScreen(
+                PingLynxRoute.Statut -> StatusDashboardRoute(
                     state = statusState,
                     unifiEnrichments = unifiEnrichments,
                     onSetMode = onSetDashboardMode,

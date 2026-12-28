@@ -8,7 +8,7 @@ import com.example.wiprober.mapper.engine.QuickActionId
 import com.example.wiprober.mapper.engine.SettingsJsonCodec
 import com.example.wiprober.mapper.engine.SettingsSection
 import com.example.wiprober.mapper.engine.SystemPreflightEngine
-import com.example.wiprober.ui.features.dashboard.RouterStabilityCalculator
+import io.pinglynx.feature.dashboard.DashboardStabilityCalculator
 import com.example.wiprober.ui.features.projects.EsxProjectCardModel
 import com.example.wiprober.ui.features.projects.EsxProjectsUiState
 import com.example.wiprober.ui.features.projects.PendingEsxExport
@@ -68,10 +68,10 @@ class Phase10RebrandAndEsxUiTest {
 
     @Test
     fun routerStabilityCalculator_scoresSolidVsUnstableLinks() {
-        val empty = RouterStabilityCalculator.compute(emptyList(), emptyList())
+        val empty = DashboardStabilityCalculator.compute(emptyList(), emptyList())
         assertEquals(0, empty.scorePct)
 
-        val solid = RouterStabilityCalculator.compute(
+        val solid = DashboardStabilityCalculator.compute(
             pingSamplesMs = List(12) { 4.2 + (it % 2) * 0.3 },
             rssiSamplesDbm = List(12) { -54 - (it % 2) },
             reportedLossPct = 0f
@@ -79,7 +79,7 @@ class Phase10RebrandAndEsxUiTest {
         assertTrue("Expected solid score >= 90, got ${solid.scorePct}", solid.scorePct >= 90)
         assertEquals("Excellent", solid.label)
 
-        val unstable = RouterStabilityCalculator.compute(
+        val unstable = DashboardStabilityCalculator.compute(
             pingSamplesMs = listOf(12.0, null, 85.0, 14.0, null, 110.0, 9.0, 95.0),
             rssiSamplesDbm = listOf(-48, -72, -52, -78, -50, -76, -49, -74),
             reportedLossPct = 25f

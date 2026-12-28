@@ -30,7 +30,7 @@ import java.io.File
 import com.example.wiprober.ui.PingLynxAppShell
 import com.example.wiprober.ui.PingLynxRoute
 import com.example.wiprober.ui.features.analyzer.AnalyzerViewModel
-import com.example.wiprober.ui.features.dashboard.StatusDashboardViewModel
+import io.pinglynx.feature.dashboard.DashboardViewModel
 import com.example.wiprober.ui.features.discovery.DiscoveryViewModel
 import com.example.wiprober.ui.features.mapper.MapperCallbacks
 import com.example.wiprober.ui.features.mapper.MapperViewModel
@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : ComponentActivity() {
 
-    private val statusVm: StatusDashboardViewModel by viewModels { StatusDashboardViewModel.Factory(this) }
+    private val statusVm: DashboardViewModel by viewModels { DashboardViewModel.Factory(this) }
     private val analyzerVm: AnalyzerViewModel by viewModels { AnalyzerViewModel.Factory(this) }
     private val discoveryVm: DiscoveryViewModel by viewModels { DiscoveryViewModel.Factory(this) }
     private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
