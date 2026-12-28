@@ -36,8 +36,8 @@ android {
         applicationId = "io.pinglynx.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 301
-        versionName = "3.0.1"
+        versionCode = 302
+        versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
