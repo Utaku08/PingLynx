@@ -139,6 +139,7 @@ dependencies {
     implementation(project(":features:feature-dashboard"))
     implementation(project(":features:feature-speedtest"))
     implementation(project(":features:feature-analyzer"))
+    implementation(project(":features:feature-net-diag"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +24,13 @@ import com.example.wiprober.ui.features.ai.SmartDiagnoseScreen
 import io.pinglynx.feature.analyzer.AnalyzerUiState
 import com.example.wiprober.ui.features.discovery.DiscoveryUiState
 import com.example.wiprober.ui.features.privacy.PrivacyShieldScreen
+import com.example.wiprober.ui.netdiag.NetDiagAppAdapters
+import io.pinglynx.feature.netdiag.AutomationsRoute
+import io.pinglynx.feature.netdiag.DnsRdapRoute
+import io.pinglynx.feature.netdiag.NetDiagNavigationCallbacks
+import io.pinglynx.feature.netdiag.PingRoute
+import io.pinglynx.feature.netdiag.SitesMonitorRoute
+import io.pinglynx.feature.netdiag.TracerouteRoute
 import io.pinglynx.feature.speedtest.SpeedtestNavigationCallbacks
 import io.pinglynx.feature.speedtest.SpeedtestRoute
 import io.pinglynx.feature.speedtest.SpeedtestViewModel
@@ -54,6 +62,20 @@ fun ToolRouteHost(
     BackHandler(onBack = onBack)
     val defaultBroadcast = remember(discoveryState.cidr) {
         LanDiscoveryParsers.broadcastForCidr(discoveryState.cidr) ?: "255.255.255.255"
+    }
+    val context = LocalContext.current
+    val latestSettings by rememberUpdatedState(settings)
+    val netDiagDependencies = remember(context) {
+        NetDiagAppAdapters.createDependencies(
+            context = context,
+            settingsProvider = { latestSettings }
+        )
+    }
+    val netDiagCallbacks = remember(context, onBack) {
+        NetDiagNavigationCallbacks(
+            onBack = onBack,
+            onOpenUsageAccessSettings = { NetDiagAppAdapters.openUsageAccessSettings(context) }
+        )
     }
     val apCatalog = remember { ApCatalog() }
 
@@ -147,30 +169,37 @@ fun ToolRouteHost(
                 )
             }
         }
-        is ToolRoute.Ping -> PingToolScreen(
+        is ToolRoute.Ping -> PingRoute(
+            dependencies = netDiagDependencies,
+            callbacks = netDiagCallbacks,
             initialHost = route.initialHost.ifBlank { defaultGateway.ifBlank { "1.1.1.1" } },
-            onBack = onBack,
             modifier = modifier
         )
-        is ToolRoute.Traceroute -> TracerouteToolScreen(
+        is ToolRoute.Traceroute -> TracerouteRoute(
+            dependencies = netDiagDependencies,
+            callbacks = netDiagCallbacks,
             initialHost = route.initialHost.ifBlank { defaultGateway.ifBlank { "1.1.1.1" } },
-            onBack = onBack,
             modifier = modifier
         )
-        is ToolRoute.DnsRdap -> DnsRdapToolScreen(
+        is ToolRoute.DnsRdap -> DnsRdapRoute(
+            dependencies = netDiagDependencies,
+            callbacks = netDiagCallbacks,
             initialQuery = route.initialQuery,
             defaultDns = defaultDns,
-            onBack = onBack,
             modifier = modifier
         )
-        ToolRoute.SitesMonitor -> SitesMonitorScreen(
+        ToolRoute.SitesMonitor -> SitesMonitorRoute(
+            dependencies = netDiagDependencies,
+            callbacks = netDiagCallbacks,
             showDataUsageFirst = false,
-            onBack = onBack,
+            onSchedulePeriodic = { NetDiagAppAdapters.scheduleSitesPeriodic(context) },
             modifier = modifier
         )
-        ToolRoute.DataUsage -> SitesMonitorScreen(
+        ToolRoute.DataUsage -> SitesMonitorRoute(
+            dependencies = netDiagDependencies,
+            callbacks = netDiagCallbacks,
             showDataUsageFirst = true,
-            onBack = onBack,
+            onSchedulePeriodic = { NetDiagAppAdapters.scheduleSitesPeriodic(context) },
             modifier = modifier
         )
         is ToolRoute.SshTerminal -> SshTerminalScreen(
@@ -189,8 +218,10 @@ fun ToolRouteHost(
             onBack = onBack,
             modifier = modifier
         )
-        ToolRoute.Automations -> AutomationsScreen(
-            onBack = onBack,
+        ToolRoute.Automations -> AutomationsRoute(
+            dependencies = netDiagDependencies,
+            callbacks = netDiagCallbacks,
+            onRunOnceNow = { task -> NetDiagAppAdapters.runAutomationOnceNow(context, task) },
             modifier = modifier
         )
         ToolRoute.VlsmPoeRf -> InlineCalculatorsView(
