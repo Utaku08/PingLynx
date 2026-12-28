@@ -21,10 +21,12 @@ import com.example.wiprober.mapper.engine.tracking.CameraXGateway
 import com.example.wiprober.mapper.engine.tracking.VioAnalysisRequest
 import java.util.concurrent.Executor
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -48,7 +50,11 @@ class SecurityEngineContractTest {
         )
         assertEquals(EngineId.M5_SECURITY.key, engine.id)
 
-        val alertJob = async { bus.events.first { it is EngineEvent.SecurityAlertRaised } as EngineEvent.SecurityAlertRaised }
+        val alertJob = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5_000L) {
+                bus.events.first { it is EngineEvent.SecurityAlertRaised } as EngineEvent.SecurityAlertRaised
+            }
+        }
         engine.start()
         assertEquals(EngineState.Running, engine.state.value)
 

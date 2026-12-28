@@ -74,7 +74,9 @@ class M5SecuritySuiteTest {
             AuditApObservation("AA:BB:CC:00:00:01", "CorpHQ", -55, 5180, "[WPA2-PSK-CCMP][MFPC][MFPR]", observedX = 5f, observedY = 5f),
             AuditApObservation("DE:AD:BE:00:00:02", "CorpHQ", -50, 2412, "[WEP][WPS]", listOf(wpsIe), observedX = 14f, observedY = 5f),
             AuditApObservation("11:22:33:00:00:03", "GuestOpen", -62, 2437, "[ESS]"),
-            AuditApObservation("11:22:33:00:00:04", "LegacyWpa1", -68, 2462, "[WPA-PSK-TKIP]")
+            AuditApObservation("11:22:33:00:00:04", "LegacyWpa1", -68, 2462, "[WPA-PSK-TKIP]"),
+            AuditApObservation("11:22:33:00:00:05", "LegacyWpa2Tkip", -70, 2412, "[WPA2-PSK-TKIP][MFPC][MFPR]"),
+            AuditApObservation("11:22:33:00:00:06", "NoPmfWpa2", -65, 5200, "[WPA2-PSK-CCMP]")
         )
         val report = auditor.audit(obs, policies, perimeterPolygon = perimeter, leakageThresholdDbm = -72f, heatmapGrid = grid)
         val rules = report.findings.map { it.ruleId }.toSet()
@@ -251,8 +253,10 @@ class M5SecuritySuiteTest {
         assertTrue(vault.remainingLockoutMs() >= 59_000L)
         assertFalse(vault.unlock("135790"))
 
-        nowMs += 61_000L
-        repeat(3) { assertFalse(vault.unlock("888888")) }
+        repeat(3) {
+            nowMs += 61_000L
+            assertFalse(vault.unlock("888888"))
+        }
         assertTrue(vault.remainingLockoutMs() >= 299_000L)
 
         nowMs += 301_000L
