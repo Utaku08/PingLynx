@@ -1,7 +1,10 @@
 package io.pinglynx.feature.projects
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.example.wiprober.core.engine.EngineState
 import com.example.wiprober.core.result.AppResult
+import com.example.wiprober.core.ui.SafeFeatureHost
 import kotlinx.coroutines.CoroutineDispatcher
 
 /** Origin of a local multi-floor survey project. */
@@ -122,3 +125,49 @@ data class ProjectsDependencies(
 data class ProjectsNavigationCallbacks(
     val onOpenProjectInMapper: (projectId: String) -> Unit = {}
 )
+
+/** Pure Compose M3 route wrapped in [SafeFeatureHost] for the Projects & `.esx` hub. */
+@Composable
+fun ProjectsRoute(
+    state: ProjectsUiState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onPickNewFloorplan: () -> Unit,
+    onConfirmCreateProject: (projectName: String, floorName: String) -> Unit,
+    onDismissCreateProject: () -> Unit,
+    onPickImportEsx: () -> Unit,
+    onOpenProject: (projectId: String) -> Unit,
+    onRequestExportEsx: (projectId: String) -> Unit,
+    onConfirmUncalibratedExport: () -> Unit,
+    onDismissExportPreflight: () -> Unit,
+    onVerifyIntegrity: (projectId: String) -> Unit,
+    onRenameProject: (projectId: String, newTitle: String) -> Unit,
+    onDeleteProject: (projectId: String) -> Unit,
+    onDismissFeedback: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    SafeFeatureHost(
+        featureId = "feature-projects-esx",
+        engineState = state.degradedState ?: EngineState.Running,
+        onRetry = onRefresh,
+        modifier = modifier
+    ) {
+        ProjectsScreen(
+            state = state,
+            onBack = onBack,
+            onRefresh = onRefresh,
+            onPickNewFloorplan = onPickNewFloorplan,
+            onConfirmCreateProject = onConfirmCreateProject,
+            onDismissCreateProject = onDismissCreateProject,
+            onPickImportEsx = onPickImportEsx,
+            onOpenProject = onOpenProject,
+            onRequestExportEsx = onRequestExportEsx,
+            onConfirmUncalibratedExport = onConfirmUncalibratedExport,
+            onDismissExportPreflight = onDismissExportPreflight,
+            onVerifyIntegrity = onVerifyIntegrity,
+            onRenameProject = onRenameProject,
+            onDeleteProject = onDeleteProject,
+            onDismissFeedback = onDismissFeedback
+        )
+    }
+}
