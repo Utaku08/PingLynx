@@ -42,7 +42,9 @@ import com.example.wiprober.engine.integrations.UnifiApEnrichment
 import com.example.wiprober.engine.network.DiscoveredLanHost
 import com.example.wiprober.mapper.engine.*
 import com.example.wiprober.mapper.engine.radio.BleAvailability
-import com.example.wiprober.mapper.ui.SettingsUiState
+import io.pinglynx.feature.settings.SettingsNavigationCallbacks
+import io.pinglynx.feature.settings.SettingsRoute
+import io.pinglynx.feature.settings.SettingsUiState
 import com.example.wiprober.ui.components.SpectrumChannelView
 import com.example.wiprober.ui.features.ai.*
 import com.example.wiprober.ui.features.analyzer.*
@@ -56,7 +58,6 @@ import com.example.wiprober.ui.features.mapper.*
 import com.example.wiprober.ui.features.projects.EsxProjectsScreen
 import com.example.wiprober.ui.features.projects.EsxProjectsUiState
 import com.example.wiprober.ui.features.projects.PendingNewProjectPlan
-import com.example.wiprober.ui.features.settings.PingLynxSettingsScreen
 import com.example.wiprober.ui.features.settings.PingLynxSpeedtestSheet
 import kotlinx.coroutines.launch
 import com.example.wiprober.ui.features.tools.ToolRoute
@@ -385,15 +386,25 @@ fun PingLynxAppShell(
                         onRetry = harnessVm::refreshAll
                     )
                 }
-                PingLynxRoute.Settings -> PingLynxSettingsScreen(
-                    state = settingsState, onBack = { currentRoute = lastTab.route },
-                    onSearchChange = onSettingsSearch, onToggleSection = onSettingsToggleSection,
-                    onApplyPreset = onSettingsApplyPreset, onUpdateSettings = onSettingsUpdate,
-                    onResetSection = onSettingsResetSection, onResetAll = onSettingsResetAll,
-                    onPickSafFolder = mapperCallbacks.onRequestSafFolder, onExportBackupJson = onSettingsExportBackup,
-                    onImportBackupJson = onSettingsImportBackup, onExportCrashLogs = onSettingsExportLogs,
-                    onRefreshPreflight = onRefreshPreflight, onDisableThrottle = onDisableThrottle,
-                    onOpenEngineHarness = { currentRoute = PingLynxRoute.EngineHarness }
+                PingLynxRoute.Settings -> SettingsRoute(
+                    state = settingsState,
+                    apiKeyStore = aiKeyStore,
+                    callbacks = SettingsNavigationCallbacks(
+                        onBack = { currentRoute = lastTab.route },
+                        onOpenEngineHarness = { currentRoute = PingLynxRoute.EngineHarness },
+                        onPickSafFolder = mapperCallbacks.onRequestSafFolder,
+                        onExportBackupJson = onSettingsExportBackup,
+                        onImportBackupJson = onSettingsImportBackup,
+                        onExportCrashLogs = onSettingsExportLogs
+                    ),
+                    onSearchChange = onSettingsSearch,
+                    onToggleSection = onSettingsToggleSection,
+                    onApplyPreset = onSettingsApplyPreset,
+                    onUpdateSettings = onSettingsUpdate,
+                    onResetSection = onSettingsResetSection,
+                    onResetAll = onSettingsResetAll,
+                    onRefreshPreflight = onRefreshPreflight,
+                    onDisableThrottle = onDisableThrottle
                 )
             }
         }

@@ -17,10 +17,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.wiprober.core.diagnostics.CrashAndLogManager
+import com.example.wiprober.engine.ai.AndroidKeystoreAiApiKeyStore
+import com.example.wiprober.mapper.engine.MapperSettingsRepository
 import com.example.wiprober.mapper.engine.SystemPreflightEngine
 import com.example.wiprober.mapper.engine.ThrottleDisableResult
-import com.example.wiprober.mapper.ui.MapperSettingsViewModel
-import com.example.wiprober.mapper.ui.SettingsEvent
+import io.pinglynx.feature.settings.ArCoreAvailabilityUi
+import io.pinglynx.feature.settings.SettingsDependencies
+import io.pinglynx.feature.settings.SettingsEvent
+import io.pinglynx.feature.settings.SettingsViewModel
+import java.io.File
 import com.example.wiprober.ui.PingLynxAppShell
 import com.example.wiprober.ui.PingLynxRoute
 import com.example.wiprober.ui.features.analyzer.AnalyzerViewModel
@@ -45,7 +51,17 @@ class MainActivity : ComponentActivity() {
     private val discoveryVm: DiscoveryViewModel by viewModels { DiscoveryViewModel.Factory(this) }
     private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
     private val esxProjectsVm: EsxProjectsViewModel by viewModels { EsxProjectsViewModel.Factory(this) }
-    private val settingsVm: MapperSettingsViewModel by viewModels { MapperSettingsViewModel.Factory(this) }
+    private val settingsVm: SettingsViewModel by viewModels {
+        SettingsViewModel.Factory(
+            SettingsDependencies(
+                settingsRepo = MapperSettingsRepository(applicationContext),
+                preflightEngine = preflightEngine,
+                apiKeyStore = AndroidKeystoreAiApiKeyStore(applicationContext),
+                logsDirProvider = { File(filesDir, CrashAndLogManager.LOG_DIR_NAME) },
+                arCoreStatus = ArCoreAvailabilityUi()
+            )
+        )
+    }
 
     private val preflightEngine by lazy { SystemPreflightEngine(this) }
     private val preflightFeedback = MutableStateFlow<String?>(null)

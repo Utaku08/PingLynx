@@ -135,6 +135,7 @@ dependencies {
     implementation(project(":engines:engine-export"))
     implementation(project(":engines:engine-ai"))
     implementation(project(":features:feature-mapper"))
+    implementation(project(":features:feature-settings"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
