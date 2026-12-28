@@ -37,10 +37,12 @@ import com.example.wiprober.ui.overlay.FloatingRfHudService
 import io.pinglynx.feature.analyzer.AnalyzerViewModel
 import io.pinglynx.feature.dashboard.DashboardViewModel
 import com.example.wiprober.ui.features.discovery.DiscoveryViewModel
+import com.example.wiprober.core.result.AppResult
 import com.example.wiprober.ui.features.mapper.MapperCallbacks
 import com.example.wiprober.ui.features.mapper.MapperViewModel
-import com.example.wiprober.ui.features.projects.EsxProjectsViewModel
-import com.example.wiprober.ui.features.projects.PendingNewProjectPlan
+import com.example.wiprober.ui.projects.ProjectsAppAdapters
+import io.pinglynx.feature.projects.ProjectsEvent
+import io.pinglynx.feature.projects.ProjectsViewModel
 import com.example.wiprober.ui.theme.PingLynxTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -57,7 +59,9 @@ class MainActivity : ComponentActivity() {
     }
     private val discoveryVm: DiscoveryViewModel by viewModels { DiscoveryViewModel.Factory(this) }
     private val mapperVm: MapperViewModel by viewModels { MapperViewModel.Factory(this) }
-    private val esxProjectsVm: EsxProjectsViewModel by viewModels { EsxProjectsViewModel.Factory(this) }
+    private val esxProjectsVm: ProjectsViewModel by viewModels {
+        ProjectsViewModel.factory(ProjectsAppAdapters.createDependencies(applicationContext))
+    }
     private val settingsVm: SettingsViewModel by viewModels {
         SettingsViewModel.Factory(
             SettingsDependencies(
@@ -73,7 +77,6 @@ class MainActivity : ComponentActivity() {
     private val preflightEngine by lazy { SystemPreflightEngine(this) }
     private val preflightFeedback = MutableStateFlow<String?>(null)
     private val externalRoute = MutableStateFlow<PingLynxRoute?>(null)
-    private val pendingNewPlan = MutableStateFlow<PendingNewProjectPlan?>(null)
     private val overlayPermissionGranted = MutableStateFlow(true)
     private val floatingHudRunning = MutableStateFlow(false)
     private var pendingExportProjectId: String? = null
@@ -103,14 +106,14 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        pendingNewPlan.value = PendingNewProjectPlan(uri, esxProjectsVm.resolveDisplayName(uri))
+        esxProjectsVm.onFloorplanPicked(uri.toString())
     }
 
     private val importEsxLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        esxProjectsVm.importEsxUri(uri)
+        esxProjectsVm.importEsx(uri.toString())
     }
 
     private val exportEsxLauncher = registerForActivityResult(
@@ -119,7 +122,7 @@ class MainActivity : ComponentActivity() {
         val projectId = pendingExportProjectId
         pendingExportProjectId = null
         if (uri != null && projectId != null) {
-            esxProjectsVm.exportToSafUri(projectId, uri)
+            esxProjectsVm.exportToDestination(projectId, uri.toString())
         }
     }
 
@@ -153,6 +156,22 @@ class MainActivity : ComponentActivity() {
                         if (ev is SettingsEvent.Toast) Toast.makeText(this@MainActivity, ev.message, Toast.LENGTH_SHORT).show()
                     }
                 }
+                launch {
+                    esxProjectsVm.events.collect { ev ->
+                        when (ev) {
+                            is ProjectsEvent.LaunchSafCreateEsx -> {
+                                pendingExportProjectId = ev.projectId
+                                exportEsxLauncher.launch(ev.suggestedFileName)
+                            }
+                            is ProjectsEvent.OpenProjectInMapper -> {
+                                openProjectInMapper(ev.projectId)
+                            }
+                            is ProjectsEvent.ShowMessage -> {
+                                Toast.makeText(this@MainActivity, ev.message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -165,7 +184,6 @@ class MainActivity : ComponentActivity() {
             val mapperState by mapperVm.state.collectAsStateWithLifecycle()
             val mapperApProfiles by mapperVm.apCatalogProfiles.collectAsStateWithLifecycle()
             val esxProjectsState by esxProjectsVm.state.collectAsStateWithLifecycle()
-            val pendingPlan by pendingNewPlan.collectAsStateWithLifecycle()
             val settingsState by settingsVm.state.collectAsStateWithLifecycle()
             val preflightReport by preflightEngine.report.collectAsStateWithLifecycle()
             val pfFeedback by preflightFeedback.collectAsStateWithLifecycle()
@@ -187,7 +205,6 @@ class MainActivity : ComponentActivity() {
                     discoveryState = discoveryState,
                     mapperState = mapperState,
                     esxProjectsState = esxProjectsState,
-                    pendingNewPlan = pendingPlan,
                     settingsState = settingsState,
                     preflightReport = preflightReport,
                     preflightFeedback = pfFeedback,
@@ -280,33 +297,14 @@ class MainActivity : ComponentActivity() {
                     mapperApCatalogProfiles = mapperApProfiles,
                     onEsxRefresh = esxProjectsVm::refresh,
                     onEsxPickNewFloorplan = { newProjectPlanPicker.launch(arrayOf("image/*")) },
-                    onEsxConfirmCreateProject = { projName, floorName ->
-                        pendingNewPlan.value?.let { plan ->
-                            esxProjectsVm.createProject(plan.uri, plan.displayName, projName, floorName)
-                        }
-                        pendingNewPlan.value = null
-                    },
-                    onEsxDismissCreateProject = { pendingNewPlan.value = null },
+                    onEsxConfirmCreateProject = esxProjectsVm::createProject,
+                    onEsxDismissCreateProject = esxProjectsVm::dismissFloorplanSelection,
                     onEsxPickImport = { importEsxLauncher.launch(arrayOf("application/vnd.ekahau.esx", "application/zip", "application/octet-stream")) },
-                    onEsxOpenMapper = { projectId ->
-                        esxProjectsVm.openProjectForMapper(projectId) { opened ->
-                            mapperVm.importFloorplan(Uri.fromFile(opened.activeFloor.mapFile), opened.activeFloor.metersPerUnit ?: 0.05)
-                            externalRoute.value = PingLynxRoute.Mapper
-                        }
-                    },
-                    onEsxRequestExport = { projectId ->
-                        esxProjectsVm.requestExport(projectId) { suggestedName, id ->
-                            pendingExportProjectId = id
-                            exportEsxLauncher.launch(suggestedName)
-                        }
-                    },
-                    onEsxConfirmUncalibratedExport = {
-                        esxProjectsVm.confirmUncalibratedExport { suggestedName, id ->
-                            pendingExportProjectId = id
-                            exportEsxLauncher.launch(suggestedName)
-                        }
-                    },
+                    onEsxOpenMapper = esxProjectsVm::openProjectInMapper,
+                    onEsxRequestExport = esxProjectsVm::requestExport,
+                    onEsxConfirmUncalibratedExport = esxProjectsVm::confirmUncalibratedExport,
                     onEsxDismissExportPreflight = esxProjectsVm::dismissExportPreflight,
+                    onEsxVerifyIntegrity = esxProjectsVm::verifyBaseEsxIntegrity,
                     onEsxRename = esxProjectsVm::renameProject,
                     onEsxDelete = esxProjectsVm::deleteProject,
                     onEsxDismissFeedback = esxProjectsVm::consumeFeedback,
@@ -353,11 +351,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openProjectInMapper(projectId: String) {
+        lifecycleScope.launch {
+            when (val res = ProjectsAppAdapters.loadProjectForMapper(applicationContext, projectId)) {
+                is AppResult.Success -> {
+                    val opened = res.value
+                    mapperVm.importFloorplan(
+                        Uri.fromFile(opened.activeFloor.mapFile),
+                        opened.activeFloor.metersPerUnit ?: 0.05
+                    )
+                    externalRoute.value = PingLynxRoute.Mapper
+                }
+                is AppResult.Failure -> {
+                    Toast.makeText(this@MainActivity, res.message, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     private fun handleIncomingEsxIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
         externalRoute.value = PingLynxRoute.EsxProjects
-        esxProjectsVm.importEsxUri(uri)
+        esxProjectsVm.importEsx(uri.toString())
     }
 
     private fun refreshPreflight() {

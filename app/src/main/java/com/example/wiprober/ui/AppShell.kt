@@ -55,9 +55,8 @@ import com.example.wiprober.ui.features.discovery.Topology3DCanvas
 import com.example.wiprober.ui.features.guard.NetworkGuardScreen
 import com.example.wiprober.ui.features.privacy.PrivacyShieldScreen
 import com.example.wiprober.ui.features.mapper.*
-import com.example.wiprober.ui.features.projects.EsxProjectsScreen
-import com.example.wiprober.ui.features.projects.EsxProjectsUiState
-import com.example.wiprober.ui.features.projects.PendingNewProjectPlan
+import io.pinglynx.feature.projects.ProjectsRoute
+import io.pinglynx.feature.projects.ProjectsUiState
 import io.pinglynx.feature.speedtest.SpeedtestNavigationCallbacks
 import io.pinglynx.feature.speedtest.SpeedtestRoute
 import io.pinglynx.feature.speedtest.SpeedtestViewModel
@@ -98,8 +97,7 @@ fun PingLynxAppShell(
     analyzerState: AnalyzerUiState,
     discoveryState: DiscoveryUiState,
     mapperState: MapperUiState,
-    esxProjectsState: EsxProjectsUiState,
-    pendingNewPlan: PendingNewProjectPlan?,
+    esxProjectsState: ProjectsUiState,
     settingsState: SettingsUiState,
     preflightReport: PreflightReport,
     preflightFeedback: String?,
@@ -142,6 +140,7 @@ fun PingLynxAppShell(
     onEsxRequestExport: (String) -> Unit,
     onEsxConfirmUncalibratedExport: () -> Unit,
     onEsxDismissExportPreflight: () -> Unit,
+    onEsxVerifyIntegrity: (String) -> Unit,
     onEsxRename: (String, String) -> Unit,
     onEsxDelete: (String) -> Unit,
     onEsxDismissFeedback: () -> Unit,
@@ -355,14 +354,22 @@ fun PingLynxAppShell(
                     onClearHistory = aiViewModel::clearHistory,
                     onOpenSettings = { currentRoute = PingLynxRoute.Settings }
                 )
-                PingLynxRoute.EsxProjects -> EsxProjectsScreen(
-                    state = esxProjectsState, pendingNewPlan = pendingNewPlan, onBack = { currentRoute = lastTab.route },
-                    onRefresh = onEsxRefresh, onPickNewFloorplan = onEsxPickNewFloorplan,
-                    onConfirmCreateProject = onEsxConfirmCreateProject, onDismissCreateProject = onEsxDismissCreateProject,
-                    onPickImportEsx = onEsxPickImport, onOpenMapper = onEsxOpenMapper,
-                    onRequestExportEsx = onEsxRequestExport, onConfirmUncalibratedExport = onEsxConfirmUncalibratedExport,
-                    onDismissExportPreflight = onEsxDismissExportPreflight, onRenameProject = onEsxRename,
-                    onDeleteProject = onEsxDelete, onDismissFeedback = onEsxDismissFeedback
+                PingLynxRoute.EsxProjects -> ProjectsRoute(
+                    state = esxProjectsState,
+                    onBack = { currentRoute = lastTab.route },
+                    onRefresh = onEsxRefresh,
+                    onPickNewFloorplan = onEsxPickNewFloorplan,
+                    onConfirmCreateProject = onEsxConfirmCreateProject,
+                    onDismissCreateProject = onEsxDismissCreateProject,
+                    onPickImportEsx = onEsxPickImport,
+                    onOpenProject = onEsxOpenMapper,
+                    onRequestExportEsx = onEsxRequestExport,
+                    onConfirmUncalibratedExport = onEsxConfirmUncalibratedExport,
+                    onDismissExportPreflight = onEsxDismissExportPreflight,
+                    onVerifyIntegrity = onEsxVerifyIntegrity,
+                    onRenameProject = onEsxRename,
+                    onDeleteProject = onEsxDelete,
+                    onDismissFeedback = onEsxDismissFeedback
                 )
                 PingLynxRoute.EngineHarness -> {
                     val harnessVm: EngineTestHarnessViewModel = viewModel(factory = EngineTestHarnessViewModel.Factory(context))

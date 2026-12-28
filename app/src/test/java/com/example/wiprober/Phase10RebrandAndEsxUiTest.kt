@@ -9,9 +9,10 @@ import com.example.wiprober.mapper.engine.SettingsJsonCodec
 import com.example.wiprober.mapper.engine.SettingsSection
 import com.example.wiprober.mapper.engine.SystemPreflightEngine
 import io.pinglynx.feature.dashboard.DashboardStabilityCalculator
-import com.example.wiprober.ui.features.projects.EsxProjectCardModel
-import com.example.wiprober.ui.features.projects.EsxProjectsUiState
-import com.example.wiprober.ui.features.projects.PendingEsxExport
+import io.pinglynx.feature.projects.PendingEsxExport
+import io.pinglynx.feature.projects.ProjectCardModel
+import io.pinglynx.feature.projects.ProjectOrigin
+import io.pinglynx.feature.projects.ProjectsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -23,7 +24,7 @@ import org.junit.Test
  * - PingLynx rebrand constants & dynamic ADB helper
  * - Dual Dashboard Simple/Pro & pinned quick actions persistence codec
  * - Router Stability % calculator math
- * - EsxProjectsViewModel state contract & FloorScalePolicy preflight
+ * - ProjectsViewModel state contract & FloorScalePolicy preflight
  * - Zero regression on Ekahau `.esx` metadata & binary track writer/reader
  */
 class Phase10RebrandAndEsxUiTest {
@@ -90,7 +91,7 @@ class Phase10RebrandAndEsxUiTest {
 
     @Test
     fun esxProjectsUiState_andExportPreflightContract() {
-        val card = EsxProjectCardModel(
+        val card = ProjectCardModel(
             id = "proj-1",
             title = "Depot Nord",
             activeFloorName = "RDC",
@@ -98,11 +99,11 @@ class Phase10RebrandAndEsxUiTest {
             apCount = 14,
             measurementCount = 120,
             coveragePct = 86,
-            sourceType = ProjectSourceType.IMPORTED_ESX,
+            origin = ProjectOrigin.IMPORTED_ESX,
             isCalibrated = false,
             lastOpenedAt = 1_700_000_000_000L
         )
-        val state = EsxProjectsUiState(
+        val state = ProjectsUiState(
             projects = listOf(card),
             isLoading = false,
             pendingExportPreflight = PendingEsxExport(card.id, card.title, listOf("RDC", "Etage 1"))
