@@ -5,8 +5,8 @@
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner.png">
-  <img src="docs/assets/banner.svg" alt="PingLynx v4.0.0 — Offline-First RF Mapping, Multi-Radio Diagnostics & Sysadmin Suite for Android" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner.svg">
+  <img src="docs/assets/banner.jpeg" alt="PingLynx v4.0.0 — Offline-First RF Mapping, Multi-Radio Diagnostics & Sysadmin Suite for Android" width="100%" />
 </picture>
 
 <br />
