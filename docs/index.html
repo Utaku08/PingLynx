@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PingLynx v4.0.0 — Offline-First RF Mapping &amp; Sysadmin Suite for Android</title>
+  <meta name="description" content="100% offline-first industrial RF site-survey, multi-radio diagnostics, 2D/3D LAN topology, and 24 sysadmin tools for Android 11+. Play-Store-Free, MIT licensed." />
+  <meta property="og:title" content="PingLynx v4.0.0 — Industrial RF &amp; Network Suite for Android" />
+  <meta property="og:description" content="Interactive demo &amp; documentation for PingLynx v4.0.0: 24 Gradle modules, IDW RF heatmaps, COST-231 walls, Smart Diagnose A–F, and 24 sysadmin tools." />
+  <meta property="og:image" content="assets/banner.png" />
+  <meta property="og:type" content="website" />
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0B0F14;
+      --surface-low: #10161E;
+      --surface: #141B24;
+      --surface-high: #1B2430;
+      --surface-var: #1A222E;
+      --text: #E6EDF6;
+      --muted: #94A3B8;
+      --outline: #283546;
+      --outline-var: #1E293B;
+      --primary: #00E5FF;
+      --on-primary: #041319;
+      --primary-container: #063844;
+      --on-primary-container: #B2F5FF;
+      --secondary: #00E676;
+      --on-secondary: #041A10;
+      --tertiary: #FFB300;
+      --error: #FF5252;
+      --canvas-bg: #090D12;
+      --canvas-grid: #16202C;
+      --canvas-grid-major: #243447;
+      --anchor-pin: #A78BFA;
+      --pill-active: #3F374A;
+      --pill-text: #E6EDF6;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    [data-theme="light"] {
+      --bg: #F8FAFC;
+      --surface-low: #F1F5F9;
+      --surface: #FFFFFF;
+      --surface-high: #E2E8F0;
+      --surface-var: #E2E8F0;
+      --text: #0A0F14;
+      --muted: #334155;
+      --outline: #CBD5E1;
+      --outline-var: #94A3B8;
+      --primary: #007791;
+      --on-primary: #FFFFFF;
+      --primary-container: #E0F7FC;
+      --on-primary-container: #003642;
+      --secondary: #007A3D;
+      --on-secondary: #FFFFFF;
+      --tertiary: #B45309;
+      --error: #B91C1C;
+      --canvas-bg: #EEF2F6;
+      --canvas-grid: #CBD5E1;
+      --canvas-grid-major: #94A3B8;
+      --anchor-pin: #6D28D9;
+      --pill-active: #DCEAF2;
+      --pill-text: #0A0F14;
+      --shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      border-bottom: 1px solid var(--outline-var);
+    }
+    .nav-inner {
+      max-width: 1220px; margin: 0 auto; padding: 12px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.08rem; color: var(--text); }
+    .brand-badge {
+      font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;
+      background: var(--primary-container); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 0.9rem; color: var(--muted); }
+    .nav-links a { color: var(--muted); transition: color 0.15s; }
+    .nav-links a:hover { color: var(--primary); }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .ctrl-btn {
+      padding: 6px 11px; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--outline); color: var(--text);
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .ctrl-btn:hover { border-color: var(--primary); }
+    .ctrl-btn:active { transform: scale(0.97); }
+    @media (max-width: 820px) { .nav-links { display: none; } }
+
+    .container { max-width: 1220px; margin: 0 auto; padding: 0 20px; }
+    .hero { padding: 54px 0 64px; position: relative; overflow: hidden; }
+    .hero-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; }
+    @media (max-width: 980px) { .hero-grid { grid-template-columns: 1fr; gap: 36px; } }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--outline); color: var(--primary);
+      margin-bottom: 18px;
+    }
+    .dot-pulse {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--secondary);
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--secondary) 70%, transparent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--secondary) 60%, transparent); }
+      70% { box-shadow: 0 0 0 9px transparent; }
+      100% { box-shadow: 0 0 0 0 transparent; }
+    }
+    h1 {
+      font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.1; letter-spacing: -0.03em;
+      font-weight: 850; margin-bottom: 16px;
+    }
+    .grad-text {
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-sub { font-size: 1.05rem; color: var(--muted); max-width: 580px; margin-bottom: 24px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 0.94rem;
+      background: var(--primary); color: var(--on-primary);
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 18px; border-radius: 12px; font-weight: 600; font-size: 0.94rem;
+      background: var(--surface); border: 1px solid var(--outline); color: var(--text);
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .btn-ghost:hover { border-color: var(--primary); transform: translateY(-1px); }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 560px; }
+    @media (max-width: 520px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--surface); border: 1px solid var(--outline-var); border-radius: 12px; padding: 11px 12px; }
+    .kpi-val { font-size: 1.25rem; font-weight: 800; color: var(--primary); }
+    .kpi-lbl { font-size: 0.74rem; color: var(--muted); }
+
+    .sim-wrapper { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .sim-hint {
+      font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--outline-var);
+      padding: 6px 12px; border-radius: 999px;
+    }
+    .phone {
+      width: 100%; max-width: 392px; height: 730px;
+      background: var(--bg);
+      border-radius: 34px;
+      border: 6px solid var(--surface-high);
+      box-shadow: var(--shadow), 0 0 0 1px var(--outline);
+      display: flex; flex-direction: column; overflow: hidden;
+      position: relative;
+    }
+    .phone-top {
+      background: var(--surface-low);
+      padding: 10px 12px 9px;
+      border-bottom: 1px solid var(--outline-var);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .ssid-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--surface-high); border: 1px solid var(--outline-var);
+      font-size: 0.74rem; font-weight: 600;
+    }
+    .ssid-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--secondary); }
+    .top-icons { display: flex; align-items: center; gap: 7px; }
+    .preflight-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      border: 1px solid var(--tertiary); color: var(--tertiary); background: color-mix(in srgb, var(--tertiary) 12%, transparent);
+    }
+    .preflight-pill.ok { border-color: var(--secondary); color: var(--secondary); background: color-mix(in srgb, var(--secondary) 12%, transparent); }
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 8px;
+      display: grid; place-items: center; color: var(--primary);
+      background: var(--surface); border: 1px solid var(--outline-var);
+      font-size: 0.9rem; transition: border-color 0.15s;
+    }
+    .icon-btn:hover { border-color: var(--primary); }
+
+    .phone-body { flex: 1; overflow-y: auto; padding: 12px; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; }
+    .phone-nav {
+      background: var(--surface-low);
+      border-top: 1px solid var(--outline-var);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 7px 6px 9px;
+    }
+    .bnav-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+    .bnav-ico { width: 48px; height: 26px; border-radius: 999px; display: grid; place-items: center; transition: background 0.15s, color 0.15s; }
+    .bnav-btn.active { color: var(--text); }
+    .bnav-btn.active .bnav-ico { background: var(--pill-active); color: var(--text); }
+
+    .seg-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    .seg-btn {
+      padding: 6px 11px; border-radius: 10px; font-size: 0.76rem; font-weight: 600;
+      border: 1px solid var(--outline); color: var(--muted); background: transparent;
+      transition: all 0.15s;
+    }
+    .seg-btn.active { background: var(--pill-active); border-color: transparent; color: var(--pill-text); }
+    .seg-btn.cyan.active { background: var(--primary-container); border-color: var(--primary); color: var(--primary); }
+
+    .m3-card { background: var(--surface); border: 1px solid var(--outline); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .m3-card.warn { border-color: color-mix(in srgb, var(--tertiary) 65%, transparent); }
+    .m3-card.err { border-color: color-mix(in srgb, var(--error) 65%, transparent); }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .bar-track { height: 8px; border-radius: 999px; background: var(--surface-high); overflow: hidden; margin: 9px 0 8px; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease, background 0.25s; }
+    .metrics-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; margin-top: 6px; }
+    .m-val { font-size: 0.8rem; font-weight: 700; }
+    .m-lbl { font-size: 0.66rem; color: var(--muted); }
+    .qa-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .qa-tile {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--outline); font-size: 0.78rem; font-weight: 600;
+      text-align: left; transition: border-color 0.15s, transform 0.1s;
+    }
+    .qa-tile:hover { border-color: var(--primary); }
+    .qa-tile:active { transform: scale(0.98); }
+
+    .ap-item {
+      background: var(--surface); border: 1px solid var(--outline-var);
+      border-radius: 12px; padding: 9px 11px; margin-bottom: 7px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      transition: border-color 0.15s;
+    }
+    .ap-item:hover { border-color: var(--primary); }
+    .ap-name { font-size: 0.82rem; font-weight: 700; }
+    .ap-meta { font-size: 0.69rem; color: var(--muted); margin-top: 2px; }
+    .tag { display: inline-block; font-size: 0.64rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--outline); }
+    .tag.open { color: var(--secondary); border-color: color-mix(in srgb, var(--secondary) 55%, transparent); }
+    .tag.filt { color: var(--tertiary); border-color: color-mix(in srgb, var(--tertiary) 55%, transparent); }
+    .tag.closed { color: var(--error); border-color: color-mix(in srgb, var(--error) 55%, transparent); }
+
+    .canvas-box { background: var(--canvas-bg); border: 1px solid var(--outline); border-radius: 12px; overflow: hidden; position: relative; }
+    canvas { display: block; width: 100%; }
+    .legend-bar { height: 7px; border-radius: 999px; flex: 1; }
+    .map-cta {
+      width: 100%; padding: 10px; border-radius: 999px; font-weight: 700; font-size: 0.84rem;
+      background: var(--primary); color: var(--on-primary);
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .map-cta.stop { background: var(--error); color: #fff; }
+
+    .search-in {
+      width: 100%; padding: 9px 12px; border-radius: 11px; margin-bottom: 8px;
+      background: var(--surface); border: 1px solid var(--outline); color: var(--text);
+      font-size: 0.8rem; outline: none;
+    }
+    .search-in:focus { border-color: var(--primary); }
+    .tools-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .tool-card { background: var(--surface); border: 1px solid var(--outline); border-radius: 12px; padding: 10px; text-align: left; transition: border-color 0.15s; }
+    .tool-card:hover { border-color: var(--primary); }
+    .tool-t { font-size: 0.78rem; font-weight: 700; margin: 5px 0 2px; }
+    .tool-d { font-size: 0.67rem; color: var(--muted); line-height: 1.3; }
+    .grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+    .grade-box { border-radius: 10px; padding: 7px 4px; text-align: center; background: var(--surface); border: 1px solid var(--outline); }
+    .grade-letter { font-size: 1.05rem; font-weight: 800; }
+
+    .sheet-overlay {
+      position: absolute; inset: 0; z-index: 20;
+      background: color-mix(in srgb, var(--bg) 96%, transparent);
+      display: none; flex-direction: column;
+    }
+    .sheet-overlay.open { display: flex; }
+    .sheet-head { padding: 12px 14px; border-bottom: 1px solid var(--outline); display: flex; align-items: center; justify-content: space-between; background: var(--surface-low); }
+    .sheet-body { flex: 1; overflow-y: auto; padding: 12px; }
+
+    section.block { padding: 64px 0; border-top: 1px solid var(--outline-var); }
+    .sec-head { max-width: 720px; margin-bottom: 32px; }
+    .sec-head h2 { font-size: clamp(1.55rem, 3vw, 2.15rem); letter-spacing: -0.02em; margin-bottom: 8px; }
+    .sec-head p { color: var(--muted); font-size: 0.96rem; }
+
+    .feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    @media (max-width: 900px) { .feat-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .feat-grid { grid-template-columns: 1fr; } }
+    .feat-card { background: var(--surface); border: 1px solid var(--outline-var); border-radius: 16px; padding: 20px; transition: border-color 0.2s, transform 0.2s; }
+    .feat-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .feat-ico { width: 38px; height: 38px; border-radius: 10px; background: var(--primary-container); color: var(--primary); display: grid; place-items: center; font-weight: 800; margin-bottom: 12px; }
+    .feat-card h3 { font-size: 1.02rem; margin-bottom: 6px; }
+    .feat-card p { font-size: 0.87rem; color: var(--muted); }
+
+    .mod-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .mod-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 960px) { .mod-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { .mod-grid { grid-template-columns: 1fr; } }
+    .mod-card { background: var(--surface); border: 1px solid var(--outline-var); border-radius: 12px; padding: 12px; }
+    .mod-badge { font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; display: inline-block; margin-bottom: 6px; }
+    .mb-app { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+    .mb-core { background: color-mix(in srgb, var(--anchor-pin) 20%, transparent); color: var(--anchor-pin); }
+    .mb-eng { background: color-mix(in srgb, var(--secondary) 18%, transparent); color: var(--secondary); }
+    .mb-feat { background: color-mix(in srgb, var(--tertiary) 18%, transparent); color: var(--tertiary); }
+    .mod-name { font-size: 0.83rem; font-weight: 700; word-break: break-word; }
+    .mod-desc { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+
+    .code-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 820px) { .code-grid { grid-template-columns: 1fr; } }
+    .code-card { background: var(--surface-low); border: 1px solid var(--outline); border-radius: 14px; overflow: hidden; }
+    .code-head { padding: 10px 14px; border-bottom: 1px solid var(--outline-var); display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 600; }
+    pre { padding: 14px; overflow-x: auto; font-size: 0.8rem; line-height: 1.55; color: var(--text); }
+
+    footer { border-top: 1px solid var(--outline-var); padding: 28px 0 36px; font-size: 0.84rem; color: var(--muted); }
+    .foot-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <svg width="28" height="28" viewBox="0 0 120 120" aria-hidden="true">
+          <rect width="120" height="120" rx="24" fill="#10161E" stroke="#283546" stroke-width="3"/>
+          <path d="M40 34 A26 26 0 0 1 80 34" fill="none" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M47 43 A17 17 0 0 1 73 43" fill="none" stroke="#00E676" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M35 30 L46 54 L74 54 L85 30 L88 60 L96 76 L74 96 L60 102 L46 96 L24 76 L32 60 Z" fill="#141B24" stroke="#00E5FF" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="41,68 53,72 49,77 40,74" fill="#00E5FF"/>
+          <polygon points="79,68 67,72 71,77 80,74" fill="#00E5FF"/>
+        </svg>
+        <span>PingLynx</span>
+        <span class="brand-badge mono">v4.0.0</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#demo" data-i18n="navDemo">Interactive Demo</a>
+        <a href="#capabilities" data-i18n="navCap">Capabilities</a>
+        <a href="#architecture" data-i18n="navArch">24 Modules</a>
+        <a href="#install" data-i18n="navInstall">Install &amp; Verify</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="ctrl-btn mono" id="langToggle" aria-label="Switch language">FR</button>
+        <button class="ctrl-btn" id="themeToggle" aria-label="Switch theme">☀</button>
+        <a class="ctrl-btn" href="https://github.com/Utaku08/PingLynx" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero bg-grid" id="demo">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="dot-pulse"></span>
+            <span data-i18n="eyebrow">Android 11–17 · Zero GMS · 100% Offline-First</span>
+          </div>
+          <h1>
+            <span data-i18n="h1a">Industrial RF Mapping &amp;</span>
+            <span class="grad-text" data-i18n="h1b">Sysadmin Diagnostics</span>
+            <span data-i18n="h1c">in Your Pocket.</span>
+          </h1>
+          <p class="hero-sub" data-i18n="heroSub">
+            Built for steel-heavy warehouses, air-gapped audits, and de-Googled Android handsets. 24 isolated Gradle modules, zero-alloc IDW heatmaps, COST-231 walls, 2D/3D LAN topology, and 24 pro sysadmin tools.
+          </p>
+          <div class="cta-row">
+            <a class="btn-primary" href="https://github.com/Utaku08/PingLynx/releases/tag/v4.0.0" target="_blank" rel="noopener">
+              <span>⬇</span> <span data-i18n="ctaDownload">Download APK v4.0.0</span>
+            </a>
+            <a class="btn-ghost" href="https://github.com/Utaku08/PingLynx" target="_blank" rel="noopener">
+              <span data-i18n="ctaRepo">Source Code</span>
+            </a>
+            <a class="btn-ghost" href="https://github.com/Utaku08/PingLynx/blob/main/README.md" target="_blank" rel="noopener">
+              <span data-i18n="ctaDocs">Documentation</span>
+            </a>
+          </div>
+          <div class="kpi-strip">
+            <div class="kpi"><div class="kpi-val mono">24</div><div class="kpi-lbl" data-i18n="kpiMod">Gradle Modules</div></div>
+            <div class="kpi"><div class="kpi-val mono">24</div><div class="kpi-lbl" data-i18n="kpiTools">Sysadmin Tools</div></div>
+            <div class="kpi"><div class="kpi-val mono">113</div><div class="kpi-lbl" data-i18n="kpiKeys">Validated Keys</div></div>
+            <div class="kpi"><div class="kpi-val mono">0</div><div class="kpi-lbl" data-i18n="kpiGms">GMS / Trackers</div></div>
+          </div>
+        </div>
+
+        <div class="sim-wrapper">
+          <div class="sim-hint">
+            <span>👆</span>
+            <span data-i18n="simHint">Live interactive UI — tap tabs, map points, walls, hosts &amp; AI</span>
+          </div>
+
+          <div class="phone" id="phone">
+            <div class="phone-top">
+              <div class="ssid-pill mono" id="topSsidPill">
+                <span class="ssid-dot"></span>
+                <span id="topSsid">CORP-WH-5G</span>
+                <span id="topRssi" style="color:var(--secondary)">-44</span>
+              </div>
+              <div class="top-icons">
+                <button class="preflight-pill mono" id="btnPreflight" title="Preflight">● <span id="preflightCount">2</span></button>
+                <button class="icon-btn" id="btnAi" title="PingLynx AI">✦</button>
+                <button class="icon-btn" id="btnPreset" title="Field Preset">⚙</button>
+              </div>
+            </div>
+
+            <div class="phone-body" id="phoneBody"></div>
+
+            <div class="phone-nav" id="phoneNav">
+              <button class="bnav-btn active" data-tab="status">
+                <span class="bnav-ico">◉</span>
+                <span data-i18n="tabStatus">Status</span>
+              </button>
+              <button class="bnav-btn" data-tab="network">
+                <span class="bnav-ico">❖</span>
+                <span data-i18n="tabNetwork">Network</span>
+              </button>
+              <button class="bnav-btn" data-tab="mapper">
+                <span class="bnav-ico">▤</span>
+                <span data-i18n="tabMapper">Mapper</span>
+              </button>
+              <button class="bnav-btn" data-tab="tools">
+                <span class="bnav-ico">⚒</span>
+                <span data-i18n="tabTools">Tools</span>
+              </button>
+            </div>
+
+            <div class="sheet-overlay" id="sheet">
+              <div class="sheet-head">
+                <strong id="sheetTitle" style="font-size:0.9rem;">PingLynx</strong>
+                <button class="ctrl-btn" id="sheetClose" style="padding:3px 9px;">✕</button>
+              </div>
+              <div class="sheet-body" id="sheetBody"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="capabilities">
+      <div class="container">
+        <div class="sec-head">
+          <h2 data-i18n="capTitle">Engineered for Hostile RF &amp; Air-Gapped Operations</h2>
+          <p data-i18n="capSub">Every subsystem degrades cleanly via EngineState.Degraded and SafeFeatureHost — zero silent failures, zero Play Services, hardware-backed secrets only.</p>
+        </div>
+        <div class="feat-grid" id="capGrid"></div>
+      </div>
+    </section>
+
+    <section class="block" id="architecture">
+      <div class="container">
+        <div class="sec-head">
+          <h2 data-i18n="archTitle">24 Acyclic Gradle Modules (v4.0)</h2>
+          <p data-i18n="archSub">Strict layer isolation: zero :features:* → :features:* coupling, pure-JVM math &amp; bus cores, and per-module R8 consumer-rules.pro.</p>
+        </div>
+        <div class="mod-filters" id="modFilters"></div>
+        <div class="mod-grid" id="modGrid"></div>
+      </div>
+    </section>
+
+    <section class="block" id="install">
+      <div class="container">
+        <div class="sec-head">
+          <h2 data-i18n="instTitle">Install &amp; Verify Cryptographically</h2>
+          <p data-i18n="instSub">Every official release ships with SHA-256 checksums and APK Signature Scheme v2 verification.</p>
+        </div>
+        <div class="code-grid">
+          <div class="code-card">
+            <div class="code-head">
+              <span data-i18n="codeApk">Release APK Verification &amp; ADB Install</span>
+              <button class="ctrl-btn" data-copy="cmdApk" data-i18n="copy">Copy</button>
+            </div>
+<pre class="mono" id="cmdApk"># 1. Verify SHA-256 checksum
+sha256sum -c SHA256SUMS
+
+# 2. Verify APK v2 signature
+apksigner verify --verbose --print-certs PingLynx-v4.0.0-release.apk
+
+# 3. Install &amp; optional 1-click scan unthrottling (no root)
+adb install -r PingLynx-v4.0.0-release.apk
+adb shell pm grant io.pinglynx.app android.permission.WRITE_SECURE_SETTINGS</pre>
+          </div>
+          <div class="code-card">
+            <div class="code-head">
+              <span data-i18n="codeSrc">Build &amp; Test All 24 Modules from Source</span>
+              <button class="ctrl-btn" data-copy="cmdSrc" data-i18n="copy">Copy</button>
+            </div>
+<pre class="mono" id="cmdSrc">git clone https://github.com/Utaku08/PingLynx.git
+cd PingLynx
+
+# Run all JVM unit tests across 24 modules
+./gradlew testDebugUnitTest --console=plain
+
+# Static analysis + R8 minified release APK
+./gradlew lintDebug assembleRelease</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-inner">
+      <div><strong>PingLynx v4.0.0</strong> · <span data-i18n="footLicense">MIT License · Zero GMS · Built by Utaku08</span></div>
+      <div style="display:flex;gap:16px;">
+        <a href="https://github.com/Utaku08/PingLynx" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Utaku08/PingLynx/releases/tag/v4.0.0" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Utaku08/PingLynx/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+        <a href="https://github.com/Utaku08/PingLynx/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const I18N = {
+      en: {
+        navDemo: "Interactive Demo", navCap: "Capabilities", navArch: "24 Modules", navInstall: "Install & Verify",
+        eyebrow: "Android 11–17 · Zero GMS · 100% Offline-First",
+        h1a: "Industrial RF Mapping & ", h1b: "Sysadmin Diagnostics", h1c: " in Your Pocket.",
+        heroSub: "Built for steel-heavy warehouses, air-gapped audits, and de-Googled Android handsets. 24 isolated Gradle modules, zero-alloc IDW heatmaps, COST-231 walls, 2D/3D LAN topology, and 24 pro sysadmin tools.",
+        ctaDownload: "Download APK v4.0.0", ctaRepo: "Source Code", ctaDocs: "Documentation",
+        kpiMod: "Gradle Modules", kpiTools: "Sysadmin Tools", kpiKeys: "Validated Keys", kpiGms: "GMS / Trackers",
+        simHint: "Live interactive UI — tap tabs, map points, walls, hosts & AI",
+        tabStatus: "Status", tabNetwork: "Network", tabMapper: "Mapper", tabTools: "Tools",
+        capTitle: "Engineered for Hostile RF & Air-Gapped Operations",
+        capSub: "Every subsystem degrades cleanly via EngineState.Degraded and SafeFeatureHost — zero silent failures, zero Play Services, hardware-backed secrets only.",
+        archTitle: "24 Acyclic Gradle Modules (v4.0)",
+        archSub: "Strict layer isolation: zero :features:* → :features:* coupling, pure-JVM math & bus cores, and per-module R8 consumer-rules.pro.",
+        instTitle: "Install & Verify Cryptographically",
+        instSub: "Every official release ships with SHA-256 checksums and APK Signature Scheme v2 verification.",
+        codeApk: "Release APK Verification & ADB Install", codeSrc: "Build & Test All 24 Modules from Source",
+        copy: "Copy", copied: "Copied!", footLicense: "MIT License · Zero GMS · Built by Utaku08",
+        simple: "Simple", pro: "Pro", stability: "Router Stability", stable: "Stable", unstable: "Degraded",
+        quickActions: "Quick Actions", loss: "Loss", ch: "Channel",
+        subRf: "RF Analyzer", subLan: "Discovery", subTopo: "Topology", subGuard: "Guard",
+        list: "AP List", spec: "Spectrum", rescan: "Rescan /24", tapHost: "Tap any host to run 3-state TCP port probe",
+        topoLegend: ["Known", "Watched", "Unknown", "Offline"], nodes: "nodes",
+        startWalk: "▶ Start Walk", stopWalk: "■ Stop Walk", clearPts: "Reset",
+        wallLabel: "COST-231 Steel Wall (-20 dB)", mapTip: "Tap the grid to sample RF or start auto-walk",
+        searchTools: "Search 24 tools (SSH, SNMP, VLSM, Vault...)",
+        cats: { all: "All (24)", discover: "Discover", diagnose: "Diagnose", manage: "Manage", security: "Security" },
+        aiPromptHint: "Ask a diagnostic question (read-only telemetry tools):",
+        aiAnon: "Privacy: MASK_MAC_AND_IP · Backend: LOCAL_EXPERT_ONLY (Offline)",
+        preflightTitle: "System Preflight (1-Click)", preflightFix: "Apply 1-Click Fix", preflightDone: "All 4 checks green — Scan throttling disabled.",
+        presetTitle: "Field Preset (MapperSettings)",
+        diagHealthy: "Simulate Healthy", diagIssue: "Simulate Gateway Issue",
+        vlsmTitle: "VLSM & PoE Budget Calculator", emfTitle: "Privacy Shield · EMF & BLE"
+      },
+      fr: {
+        navDemo: "Démo Interactive", navCap: "Capacités", navArch: "24 Modules", navInstall: "Installation",
+        eyebrow: "Android 11–17 · Zéro GMS · 100 % Offline-First",
+        h1a: "Cartographie RF & ", h1b: "Diagnostic Sysadmin", h1c: " de Terrain.",
+        heroSub: "Conçu pour les entrepôts métalliques, audits hors-ligne et terminaux sans Google Play Services. 24 modules Gradle isolés, heatmaps IDW zéro-allocation, murs COST-231, topologie LAN 2D/3D et 24 outils sysadmin.",
+        ctaDownload: "Télécharger APK v4.0.0", ctaRepo: "Code Source", ctaDocs: "Documentation",
+        kpiMod: "Modules Gradle", kpiTools: "Outils Sysadmin", kpiKeys: "Clés validées", kpiGms: "GMS / Traceurs",
+        simHint: "Simulateur interactif — cliquez sur les onglets, la carte, les murs, hôtes & l'IA",
+        tabStatus: "Statut", tabNetwork: "Réseau", tabMapper: "Mapper", tabTools: "Outils",
+        capTitle: "Conçu pour les environnements RF hostiles & hors-ligne",
+        capSub: "Chaque moteur gère proprement ses dégradations via EngineState.Degraded et SafeFeatureHost — zéro crash silencieux, zéro GMS, secrets chiffrés en Keystore.",
+        archTitle: "24 Modules Gradle Acycliques (v4.0)",
+        archSub: "Isolation stricte : zéro dépendance :features:* → :features:*, cœurs mathématiques pure-JVM et règles R8 consumer-rules.pro par module.",
+        instTitle: "Installation & Vérification Cryptographique",
+        instSub: "Chaque release officielle inclut ses empreintes SHA-256 et une signature APK Signature Scheme v2.",
+        codeApk: "Vérification APK Release & Installation ADB", codeSrc: "Compilation & Tests des 24 modules",
+        copy: "Copier", copied: "Copié !", footLicense: "Licence MIT · Zéro GMS · Par Utaku08",
+        simple: "Simple", pro: "Pro", stability: "Stabilité Routeur", stable: "Stable", unstable: "Instable",
+        quickActions: "Actions rapides", loss: "Perte", ch: "Canal",
+        subRf: "Analyseur RF", subLan: "Découverte", subTopo: "Topologie", subGuard: "Guard",
+        list: "Liste AP", spec: "Spectre", rescan: "Scanner /24", tapHost: "Cliquez un hôte pour lancer la sonde TCP 3-états",
+        topoLegend: ["Connu", "Surveillé", "Inconnu", "Hors ligne"], nodes: "nœuds",
+        startWalk: "▶ Démarrer", stopWalk: "■ Stop", clearPts: "Effacer",
+        wallLabel: "Mur Bac Acier COST-231 (-20 dB)", mapTip: "Cliquez sur la grille pour mesurer ou lancez la marche",
+        searchTools: "Rechercher un outil (SSH, SNMP, VLSM, Vault...)",
+        cats: { all: "Tous (24)", discover: "Découvrir", diagnose: "Diagnostiquer", manage: "Gérer", security: "Sécurité" },
+        aiPromptHint: "Posez une question (7 outils télémétrie en lecture seule) :",
+        aiAnon: "Confidentialité : MASK_MAC_AND_IP · Moteur : LOCAL_EXPERT_ONLY (Offline)",
+        preflightTitle: "Preflight Système (1-Clic)", preflightFix: "Corriger en 1 clic", preflightDone: "4/4 contrôles verts — Bridage scan Wi-Fi levé.",
+        presetTitle: "Profil Terrain (MapperSettings)",
+        diagHealthy: "Scénario sain", diagIssue: "Simuler panne GW",
+        vlsmTitle: "Calculateur VLSM & Budget PoE", emfTitle: "Privacy Shield · EMF & BLE"
+      }
+    };
+
+    const RAMPS = {
+      THERMAL: [[185,28,28],[234,88,12],[250,204,21],[34,197,94],[0,229,255]],
+      VIRIDIS: [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]],
+      TURBO: [[48,18,59],[40,188,235],[164,252,60],[251,126,33],[122,4,3]],
+      HIGH_CONTRAST: [[15,23,42],[29,78,216],[56,189,248],[250,204,21],[234,88,12]]
+    };
+
+    function rampColor(t, palette, alpha = 0.76) {
+      const stops = RAMPS[palette] || RAMPS.THERMAL;
+      const c = Math.max(0, Math.min(1, t));
+      const s = c * (stops.length - 1);
+      const i = Math.min(stops.length - 2, Math.floor(s));
+      const f = s - i;
+      const a = stops[i], b = stops[i + 1];
+      const r = Math.round(a[0] + (b[0] - a[0]) * f);
+      const g = Math.round(a[1] + (b[1] - a[1]) * f);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * f);
+      return `rgba(${r},${g},${bl},${alpha})`;
+    }
+
+    function deltaColor(dDb) {
+      const norm = Math.max(-1, Math.min(1, dDb / 15));
+      const mag = Math.abs(norm);
+      const a = 0.2 + 0.65 * mag;
+      if (norm >= 0) {
+        return `rgba(${Math.round(148 - 148*norm)},${Math.round(163 + 67*norm)},${Math.round(184 - 66*norm)},${a})`;
+      }
+      const k = -norm;
+      return `rgba(${Math.round(148 + 107*k)},${Math.round(163 - 81*k)},${Math.round(184 - 102*k)},${a})`;
+    }
+
+    const APS = [
+      { ssid: "CORP-WH-5G", bssid: "02:42:AC:11:00:01", band: "5G", ch: 116, w: 160, rssi: -44, sec: "WPA3_SAE" },
+      { ssid: "CORP-WH-5G", bssid: "02:42:AC:11:00:02", band: "5G", ch: 44, w: 80, rssi: -58, sec: "WPA3_SAE" },
+      { ssid: "CORP-IOT-2G", bssid: "02:42:AC:11:00:10", band: "2.4G", ch: 1, w: 20, rssi: -52, sec: "WPA2_AES" },
+      { ssid: "CORP-WH-6G", bssid: "02:42:AC:11:00:06", band: "6G", ch: 37, w: 160, rssi: -49, sec: "WPA3_SAE" },
+      { ssid: "GUEST-LOGISTICS", bssid: "02:42:AC:11:00:22", band: "2.4G", ch: 6, w: 20, rssi: -66, sec: "WPA2_PERSONAL" },
+      { ssid: "SCANNER-BAY-B", bssid: "02:42:AC:11:00:34", band: "5G", ch: 100, w: 80, rssi: -71, sec: "WPA2_AES" },
+      { ssid: "LEGACY-PRINTER-AP", bssid: "02:42:AC:11:00:99", band: "2.4G", ch: 11, w: 40, rssi: -76, sec: "WPA2_TKIP_WPS" }
+    ];
+
+    const HOSTS = [
+      { ip: "10.42.0.1", name: "gw-core-01.lan", vendor: "Ubiquiti", cat: "NETWORK_INFRA", status: "known", ports: [[22,"OPEN"],[80,"CLOSED"],[443,"OPEN"],[161,"OPEN"]] },
+      { ip: "10.42.0.10", name: "sw-rack-b2.lan", vendor: "TP-Link", cat: "NETWORK_INFRA", status: "watched", ports: [[22,"OPEN"],[80,"OPEN"],[161,"OPEN"],[443,"FILTERED"]] },
+      { ip: "10.42.0.14", name: "ap-u7-industrial", vendor: "Ubiquiti", cat: "NETWORK_INFRA", status: "known", ports: [[22,"OPEN"],[443,"FILTERED"],[8080,"OPEN"]] },
+      { ip: "10.42.0.32", name: "nas-backup-01", vendor: "Synology", cat: "COMPUTE_SERVER", status: "watched", ports: [[22,"OPEN"],[443,"OPEN"],[445,"OPEN"],[5201,"OPEN"]] },
+      { ip: "10.42.0.58", name: "cam-dock-04", vendor: "Axis", cat: "SECURITY_BUILDING", status: "known", ports: [[80,"CLOSED"],[443,"OPEN"],[554,"OPEN"]] },
+      { ip: "10.42.0.119", name: "unknown-android", vendor: "Randomized MAC", cat: "UNKNOWN", status: "unknown", ports: [[22,"FILTERED"],[80,"CLOSED"],[443,"CLOSED"]] },
+      { ip: "10.42.0.142", name: "zebra-scanner-07", vendor: "Zebra Tech", cat: "INDUSTRIAL_POWER", status: "offline", ports: [[80,"FILTERED"],[9100,"CLOSED"]] }
+    ];
+
+    const TOOLS_24 = [
+      { id:"port", cat:"discover", n:"Port Scanner", d:"TCP 3-state OPEN/CLOSED/FILTERED", action:"lan" },
+      { id:"upnp", cat:"discover", n:"UPnP / mDNS", d:"Bonjour, SSDP & UBNT discovery", action:"lan" },
+      { id:"nbns", cat:"discover", n:"NetBIOS / LLMNR", d:"LAN hostnames & IPv6 EUI-64", action:"lan" },
+      { id:"snmp", cat:"discover", n:"SNMP & MIB", d:"v1/v2c/v3 GET/WALK & MIB-II/dot11", action:"lan" },
+      { id:"ipgeo", cat:"discover", n:"IP Geolocation", d:"ASN, ISP & country (opt-in HTTPS)", action:"lan" },
+      { id:"oui", cat:"discover", n:"MAC / OUI", d:"100% offline vendor database", action:"lan" },
+      { id:"diag", cat:"diagnose", n:"Smart Diagnose", d:"4-stage audit & A–F usage grades", action:"diagnose" },
+      { id:"iperf", cat:"diagnose", n:"Speedtest / iperf3", d:"WAN throughput & native LAN iperf3", action:"status" },
+      { id:"ping", cat:"diagnose", n:"Ping", d:"ICMP/TCP latency & jitter monitor", action:"diagnose" },
+      { id:"trace", cat:"diagnose", n:"Traceroute", d:"Hop-by-hop path inspection", action:"diagnose" },
+      { id:"dns", cat:"diagnose", n:"DNS & RDAP", d:"A/AAAA/PTR & SSRF-safe RDAP", action:"diagnose" },
+      { id:"sites", cat:"diagnose", n:"Sites Monitor", d:"HTTP(S)/TCP uptime checks", action:"diagnose" },
+      { id:"data", cat:"diagnose", n:"Data Usage", d:"Per-interface traffic breakdown", action:"status" },
+      { id:"ssh", cat:"manage", n:"SSH / Telnet", d:"JSch terminal + SHA-256 host pin", action:"vlsm" },
+      { id:"wol", cat:"manage", n:"Wake-on-LAN", d:"Magic packet broadcast wake", action:"lan" },
+      { id:"xfer", cat:"manage", n:"Wi-Fi LAN Transfer", d:"RFC1918 bind + 6-digit rotating PIN", action:"vlsm" },
+      { id:"auto", cat:"manage", n:"Automations", d:"WorkManager scheduled probes", action:"guard" },
+      { id:"calc", cat:"manage", n:"VLSM / PoE / RF", d:"Subnetting, PoE budget & Fresnel", action:"vlsm" },
+      { id:"qr", cat:"manage", n:"Wi-Fi QR Offline", d:"Offline encoder & CameraX scan", action:"vlsm" },
+      { id:"priv", cat:"security", n:"Privacy Shield", d:"Cameras, BLE trackers, Radar, EMF, IR", action:"privacy" },
+      { id:"rfaudit", cat:"security", n:"RF Security Audit", d:"Rogue AP, Evil Twin, WPS & PMF", action:"diagnose" },
+      { id:"vault", cat:"security", n:"Wi-Fi Vault", d:"Android Keystore AES-256-GCM", action:"privacy" },
+      { id:"router", cat:"security", n:"Router Guide", d:"55+ BE/EU/Global defaults offline", action:"privacy" },
+      { id:"pcap", cat:"security", n:"PCAP Capture", d:"PCAPdroid Intent + SAF bridge", action:"privacy" }
+    ];
+
+    const MODULES_24 = [
+      { layer:"app", name:":app", en:"Thin DI shell, Single-Activity MainActivity, typed navigation, R8", fr:"Coquille DI, MainActivity Single-Activity, navigation typée, R8" },
+      { layer:"core", name:":core:core-model", en:"Pure JVM DTOs, @JsonModel, AppResult, EngineContract", fr:"DTOs pure JVM, @JsonModel, AppResult, EngineContract" },
+      { layer:"core", name:":core:core-system", en:"Permissions gate, SafeCoroutineScope, Preflight, crash logs", fr:"Garde permissions, SafeCoroutineScope, Preflight, logs crash" },
+      { layer:"core", name:":core:core-storage", en:"Unified SQLite WAL AppDatabase, atomic JSON, Keystore", fr:"AppDatabase SQLite WAL unifiée, JSON atomique, Keystore" },
+      { layer:"core", name:":core:core-ui", en:"PingLynxTheme M3, RfColorRamp, SafeFeatureHost", fr:"PingLynxTheme M3, RfColorRamp, SafeFeatureHost" },
+      { layer:"engines", name:":engines:engine-bus", en:"M0 Pure JVM StateFlow/SharedFlow telemetry hub", fr:"M0 Pure JVM — Bus réactif StateFlow/SharedFlow" },
+      { layer:"engines", name:":engines:engine-radio", en:"M1 Wi-Fi 2.4/5/6 GHz, IE 802.11r/k/v, Cellular, BLE, MOS", fr:"M1 Wi-Fi 2.4/5/6 GHz, IE 802.11r/k/v, Cellulaire, BLE, MOS" },
+      { layer:"engines", name:":engines:engine-network", en:"M2 LAN 44 types, TCP 3-state, SNMP, SSH, iperf3, HTTP LAN", fr:"M2 LAN 44 types, TCP 3-états, SNMP, SSH, iperf3, HTTP LAN" },
+      { layer:"engines", name:":engines:engine-tracking", en:"M3 ARCore Optional → CameraX VIO → Anti-Metal PDR", fr:"M3 ARCore Optional → CameraX VIO → PDR Anti-Métal" },
+      { layer:"engines", name:":engines:engine-spatial-rf", en:"M4 Pure JVM FloatArray IDW, Δ dB, COST-231, ETSI BE", fr:"M4 Pure JVM FloatArray IDW, Δ dB, COST-231, ETSI BE" },
+      { layer:"engines", name:":engines:engine-security", en:"M5 RF audit, Privacy Shield (BLE/IR/EMF), SSRF, Vault", fr:"M5 Audit RF, Privacy Shield (BLE/IR/EMF), SSRF, Coffre" },
+      { layer:"engines", name:":engines:engine-export", en:"M6 Immutable base.esx overlay & offline HTML/PDF/ZIP", fr:"M6 Overlay base.esx immuable & exports offline HTML/PDF/ZIP" },
+      { layer:"engines", name:":engines:engine-ai", en:"M7 Smart Diagnose A–F & 7-tool hybrid AI orchestrator", fr:"M7 Smart Diagnose A–F & orchestrateur IA 7 outils" },
+      { layer:"features", name:":features:feature-settings", en:"F1 113 validated keys, 4 field presets, 1-click preflight", fr:"F1 113 clés validées, 4 profils terrain, preflight 1-clic" },
+      { layer:"features", name:":features:feature-dashboard", en:"F2 Dual Simple/Pro Dashboard & Router Stability %", fr:"F2 Dashboard Simple/Pro & Stabilité Routeur %" },
+      { layer:"features", name:":features:feature-analyzer", en:"F3 Wi-Fi/Spectrum/Cellular/BLE analyzer & Floating HUD", fr:"F3 Analyseur Wi-Fi/Spectre/Cellulaire/BLE & HUD flottant" },
+      { layer:"features", name:":features:feature-net-diag", en:"F4 Ping, Traceroute, DNS/RDAP, Ethernet, Sites, Automations", fr:"F4 Ping, Traceroute, DNS/RDAP, Ethernet, Sites, Automations" },
+      { layer:"features", name:":features:feature-speedtest", en:"F5 WAN speedtest & native LAN iperf3", fr:"F5 Speedtest WAN & iperf3 LAN natif" },
+      { layer:"features", name:":features:feature-lan-discovery", en:"F6 Deep Scanner, 2D/3D Topology, Network Guard", fr:"F6 Deep Scanner, Topologie 2D/3D, Network Guard" },
+      { layer:"features", name:":features:feature-mapper", en:"F7a Live RF Mapper, Δ dB diff, AP-on-a-Stick, COST-231", fr:"F7a Mapper RF live, Δ dB, AP-on-a-Stick, COST-231" },
+      { layer:"features", name:":features:feature-projects-esx", en:"F7b Multi-floor .esx project hub", fr:"F7b Hub projets multi-étages .esx" },
+      { layer:"features", name:":features:feature-sysadmin-tools", en:"F8 24-tool hub, SSH, SNMP, Vault, VLSM/PoE, QR", fr:"F8 Hub 24 outils, SSH, SNMP, Coffre, VLSM/PoE, QR" },
+      { layer:"features", name:":features:feature-privacy-shield", en:"F9 5-tab Privacy Shield & RF Security Audit", fr:"F9 Privacy Shield 5 onglets & Audit Sécurité RF" },
+      { layer:"features", name:":features:feature-ai-assistant", en:"F10 Smart Diagnose UI & PingLynx Hybrid AI chat", fr:"F10 Interface Smart Diagnose & chat PingLynx AI" }
+    ];
+
+    const CAPABILITIES = [
+      { ico:"IDW", enT:"Zero-Alloc IDW & COST-231", enD:"FloatArray heatmaps, before/after Δ dB grids, multi-wall attenuation (3–20 dB) and ETSI Belgium EIRP limits.", frT:"IDW Zéro-Allocation & COST-231", frD:"Heatmaps FloatArray, grilles Δ dB avant/après, atténuation multi-murs (3–20 dB) et plafonds EIRP ETSI Belgique." },
+      { ico:"3-T", enT:"Anti-Metal 3-Tier Tracking", enD:"Seamless ARCore Optional → CameraX Native VIO → gyro-only PDR fallback when steel racks corrupt compasses.", frT:"Tracking 3-Niveaux Anti-Métal", frD:"Repli fluide ARCore Optional → CameraX Native VIO → PDR gyroscopique seul lorsque l'acier fausse la boussole." },
+      { ico:".esx", enT:"Immutable .esx & Offline SAF", enD:"Imported base.esx archives remain byte-identical; offline HTML, PDF, GeoJSON and ZIP reports embed zero CDNs.", frT:".esx Immuable & Exports SAF", frD:"Les archives base.esx importées restent intactes octet par octet ; exports HTML, PDF, GeoJSON et ZIP sans aucun CDN." },
+      { ico:"LAN", enT:"44-Type Scanner & 3D Topology", enD:"Multi-protocol /24 discovery, 3-state TCP probes, 2D Radial / 3D Orbit topology, and WorkManager Network Guard.", frT:"Scanner 44 Types & Topologie 3D", frD:"Découverte /24 multi-protocoles, sondes TCP 3-états, topologie 2D/3D et surveillance périodique Network Guard." },
+      { ico:"KEY", enT:"Android Keystore AES-256-GCM", enD:"Hardware-backed secrets for SSH, Wi-Fi Vault, SNMP, UniFi and AI keys; rotating 6-digit PIN LAN HTTP transfer.", frT:"Android Keystore AES-256-GCM", frD:"Secrets matériels pour SSH, Coffre Wi-Fi, SNMP, UniFi et IA ; transfert HTTP LAN sur IP Wi-Fi active + PIN 6 chiffres." },
+      { ico:"AI", enT:"Smart Diagnose & Hybrid AI", enD:"Deterministic 4-stage audit (A–F grades) plus read-only 7-tool AI orchestrator (Local Expert, Ollama, or BYOK).", frT:"Smart Diagnose & IA Hybride", frD:"Audit déterministe en 4 étapes (notes A–F) couplé à un orchestrateur IA 7 outils (Expert local offline, Ollama ou BYOK)." }
+    ];
+
+    const state = {
+      lang: "en",
+      theme: "dark",
+      tab: "status",
+      dashMode: "simple",
+      preset: "METAL_WAREHOUSE",
+      preflightPending: 2,
+      netSub: "rf",
+      rfView: "list",
+      rfBand: "ALL",
+      selectedHost: null,
+      topoMode: "3d",
+      topoAngle: 0.4,
+      guardLog: [
+        { ts: "14:12", msgEn: "New unknown host 10.42.0.119 (Randomized MAC)", msgFr: "Nouvel hôte inconnu 10.42.0.119 (MAC aléatoire)", sev: "warn" },
+        { ts: "13:48", msgEn: "zebra-scanner-07 went offline (Dock B)", msgFr: "zebra-scanner-07 hors ligne (Quai B)", sev: "err" }
+      ],
+      mapTrack: "PDR",
+      mapLayer: "RSSI",
+      mapPalette: "THERMAL",
+      wallActive: true,
+      walking: false,
+      walkTimer: null,
+      samples: [
+        { x: 0.25, y: 0.30, rssi: -45, base: -53 },
+        { x: 0.36, y: 0.38, rssi: -51, base: -57 },
+        { x: 0.44, y: 0.50, rssi: -57, base: -62 },
+        { x: 0.62, y: 0.54, rssi: -74, base: -76 },
+        { x: 0.74, y: 0.62, rssi: -81, base: -79 }
+      ],
+      toolCat: "all",
+      toolSearch: "",
+      diagHealthy: false,
+      modFilter: "all",
+      emfBase: 46.2,
+      aiLog: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const t = (k) => I18N[state.lang][k] || k;
+
+    function applyStaticI18n() {
+      document.documentElement.lang = state.lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (I18N[state.lang][key]) el.textContent = I18N[state.lang][key];
+      });
+      $("langToggle").textContent = state.lang === "en" ? "FR" : "EN";
+      $("themeToggle").textContent = state.theme === "dark" ? "☀" : "☾";
+      renderCapabilities();
+      renderModules();
+      renderPhone();
+    }
+
+    function renderCapabilities() {
+      $("capGrid").innerHTML = CAPABILITIES.map(c => `
+        <div class="feat-card">
+          <div class="feat-ico mono">${c.ico}</div>
+          <h3>${state.lang === "en" ? c.enT : c.frT}</h3>
+          <p>${state.lang === "en" ? c.enD : c.frD}</p>
+        </div>
+      `).join("");
+    }
+
+    function renderModules() {
+      const filters = [
+        { id:"all", lbl: state.lang==="en" ? "All (24)" : "Tous (24)" },
+        { id:"app", lbl: "App (1)" },
+        { id:"core", lbl: "Core (4)" },
+        { id:"engines", lbl: "Engines M0..M7 (8)" },
+        { id:"features", lbl: "Features F1..F10 (11)" }
+      ];
+      $("modFilters").innerHTML = filters.map(f =>
+        `<button class="seg-btn cyan ${state.modFilter===f.id?"active":""}" data-mf="${f.id}">${f.lbl}</button>`
+      ).join("");
+      $("modFilters").querySelectorAll("button").forEach(b => b.onclick = () => {
+        state.modFilter = b.dataset.mf; renderModules();
+      });
+      const list = state.modFilter === "all" ? MODULES_24 : MODULES_24.filter(m => m.layer === state.modFilter);
+      const cls = { app:"mb-app", core:"mb-core", engines:"mb-eng", features:"mb-feat" };
+      $("modGrid").innerHTML = list.map(m => `
+        <div class="mod-card">
+          <span class="mod-badge mono ${cls[m.layer]}">${m.layer.toUpperCase()}</span>
+          <div class="mod-name mono">${m.name}</div>
+          <div class="mod-desc">${state.lang==="en" ? m.en : m.fr}</div>
+        </div>
+      `).join("");
+    }
+
+    function updateTopBar() {
+      const rssi = state.preset === "METAL_WAREHOUSE" ? -44 : -39;
+      $("topSsid").textContent = state.preset === "METAL_WAREHOUSE" ? "CORP-WH-5G" : "CORP-OFFICE-6G";
+      $("topRssi").textContent = rssi;
+      const pf = $("btnPreflight");
+      $("preflightCount").textContent = state.preflightPending;
+      pf.classList.toggle("ok", state.preflightPending === 0);
+    }
+
+    function renderPhone() {
+      updateTopBar();
+      document.querySelectorAll("#phoneNav .bnav-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === state.tab);
+      });
+      if (state.tab !== "mapper" && state.walking) toggleWalk(false);
+      if (state.tab === "status") renderStatusTab();
+      else if (state.tab === "network") renderNetworkTab();
+      else if (state.tab === "mapper") renderMapperTab();
+      else renderToolsTab();
+    }
+
+    function renderStatusTab() {
+      const isWh = state.preset === "METAL_WAREHOUSE";
+      const rssi = isWh ? -44 : -39;
+      const stab = state.diagHealthy ? 96 : (isWh ? 84 : 94);
+      const rtt = state.diagHealthy ? "4.2 ms" : (isWh ? "11.4 ms" : "5.1 ms");
+      const jit = state.diagHealthy ? "0.9 ms" : (isWh ? "3.8 ms" : "1.2 ms");
+      const loss = state.diagHealthy ? "0.0%" : (isWh ? "1.2%" : "0.0%");
+      const stabColor = stab >= 85 ? "var(--secondary)" : "var(--tertiary)";
+
+      $("phoneBody").innerHTML = `
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="seg-row" style="margin:0;">
+            <button class="seg-btn ${state.dashMode==="simple"?"active":""}" id="dmSimple">▦ ${t("simple")}</button>
+            <button class="seg-btn ${state.dashMode==="pro"?"active":""}" id="dmPro">▤ ${t("pro")}</button>
+          </div>
+          <button class="ctrl-btn mono" id="dmSim" style="font-size:0.7rem;padding:4px 8px;">${isWh ? "WH" : "OFF"}</button>
+        </div>
+
+        <div class="m3-card">
+          <div class="row-between">
+            <div>
+              <div style="font-weight:800;font-size:0.95rem;">${isWh ? "CORP-WH-5G" : "CORP-OFFICE-6G"}</div>
+              <div style="font-size:0.74rem;color:var(--muted);">Excellent · ${isWh ? "Wi-Fi 6 · 5 GHz" : "Wi-Fi 6E · 6 GHz"}</div>
+            </div>
+            <div class="mono" style="font-size:1.25rem;font-weight:800;color:var(--secondary);">${rssi} dBm</div>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${isWh?82:91}%;background:var(--secondary);"></div></div>
+          <div class="mono" style="font-size:0.72rem;color:var(--muted);">
+            ${t("ch")} ${isWh ? "116 (160 MHz)" : "37 (160 MHz)"} · 1814 / 2401 Mbps
+          </div>
+          ${state.dashMode === "pro" ? `
+            <div class="metrics-4" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--outline-var);">
+              <div><div class="m-val mono">02:42:..01</div><div class="m-lbl">BSSID</div></div>
+              <div><div class="m-val mono">802.11r/k/v</div><div class="m-lbl">FT Roam</div></div>
+              <div><div class="m-val mono">WPA3-SAE</div><div class="m-lbl">PMF Req</div></div>
+              <div><div class="m-val mono">4.3 MOS</div><div class="m-lbl">E-Model</div></div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="m3-card">
+          <div class="row-between">
+            <div>
+              <div style="font-weight:700;font-size:0.88rem;">${t("stability")}</div>
+              <div style="font-size:0.73rem;color:${stabColor};font-weight:600;">${stab >= 85 ? t("stable") : t("unstable")}</div>
+            </div>
+            <div class="mono" style="font-size:1.25rem;font-weight:800;color:${stabColor};">${stab}%</div>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${stab}%;background:${stabColor};"></div></div>
+          <div class="metrics-4">
+            <div><div class="m-val mono">${rtt}</div><div class="m-lbl">RTT</div></div>
+            <div><div class="m-val mono">${jit}</div><div class="m-lbl">Jitter</div></div>
+            <div><div class="m-val mono">1.1 dB</div><div class="m-lbl">σ RSSI</div></div>
+            <div><div class="m-val mono">${loss}</div><div class="m-lbl">${t("loss")}</div></div>
+          </div>
+        </div>
+
+        <div class="row-between" style="margin:12px 0 8px;">
+          <strong style="font-size:0.82rem;">${t("quickActions")}</strong>
+          <span style="font-size:0.72rem;color:var(--primary);">${isWh ? "METAL_WAREHOUSE" : "OFFICE"}</span>
+        </div>
+        <div class="qa-grid">
+          <button class="qa-tile" id="qaDiag"><span style="color:var(--primary)">✚</span> Smart Diagnose</button>
+          <button class="qa-tile" id="qaMap"><span style="color:var(--primary)">▤</span> Mapper IDW</button>
+          <button class="qa-tile" id="qaLan"><span style="color:var(--primary)">◎</span> Deep Scan /24</button>
+          <button class="qa-tile" id="qaPriv"><span style="color:var(--primary)">🛡</span> Privacy Shield</button>
+        </div>
+      `;
+
+      $("dmSimple").onclick = () => { state.dashMode = "simple"; renderStatusTab(); };
+      $("dmPro").onclick = () => { state.dashMode = "pro"; renderStatusTab(); };
+      $("dmSim").onclick = () => { state.preset = isWh ? "OFFICE" : "METAL_WAREHOUSE"; renderPhone(); };
+      $("qaDiag").onclick = () => openSmartDiagnoseSheet();
+      $("qaMap").onclick = () => { state.tab = "mapper"; renderPhone(); };
+      $("qaLan").onclick = () => { state.tab = "network"; state.netSub = "lan"; renderPhone(); };
+      $("qaPriv").onclick = () => openPrivacySheet();
+    }
+
+    function renderNetworkTab() {
+      const subNav = `
+        <div class="seg-row">
+          <button class="seg-btn ${state.netSub==="rf"?"active":""}" data-ns="rf">${t("subRf")}</button>
+          <button class="seg-btn ${state.netSub==="lan"?"active":""}" data-ns="lan">${t("subLan")}</button>
+          <button class="seg-btn ${state.netSub==="topo"?"active":""}" data-ns="topo">${t("subTopo")}</button>
+          <button class="seg-btn ${state.netSub==="guard"?"active":""}" data-ns="guard">${t("subGuard")}</button>
+        </div>
+      `;
+
+      let content = "";
+      if (state.netSub === "rf") {
+        const filtered = state.rfBand === "ALL" ? APS : APS.filter(a => a.band === state.rfBand);
+        content = `
+          <div class="row-between" style="margin-bottom:8px;">
+            <div class="seg-row" style="margin:0;">
+              ${["ALL","2.4G","5G","6G"].map(b => `<button class="seg-btn ${state.rfBand===b?"active":""}" data-bd="${b}">${b}</button>`).join("")}
+            </div>
+            <button class="seg-btn cyan active" id="rfViewBtn">${state.rfView==="list" ? t("spec") : t("list")}</button>
+          </div>
+          ${state.rfView === "spec" ? `
+            <div class="canvas-box" style="margin-bottom:8px;">
+              <canvas id="specCanvas" width="356" height="220"></canvas>
+            </div>
+            <div style="font-size:0.72rem;color:var(--muted);">★5 Recommended: Ch 44 (5 GHz) · Ch 37 (6 GHz)</div>
+          ` : filtered.map(a => {
+            const col = a.rssi >= -55 ? "var(--secondary)" : a.rssi >= -70 ? "var(--tertiary)" : "var(--error)";
+            return `
+              <div class="ap-item">
+                <div>
+                  <div class="ap-name">${a.ssid}</div>
+                  <div class="ap-meta mono">${a.bssid} · ch ${a.ch} · ${a.w}MHz · ${a.sec}</div>
+                </div>
+                <div class="mono" style="font-weight:800;font-size:0.86rem;color:${col};">${a.rssi} dBm</div>
+              </div>
+            `;
+          }).join("")}
+        `;
+      } else if (state.netSub === "lan") {
+        content = `
+          <div class="row-between" style="margin-bottom:8px;">
+            <span style="font-size:0.73rem;color:var(--muted);">${t("tapHost")}</span>
+            <button class="seg-btn cyan active" id="btnRescan">${t("rescan")}</button>
+          </div>
+          ${HOSTS.map((h, i) => `
+            <div class="ap-item" style="cursor:pointer;${state.selectedHost===i?"border-color:var(--primary);":""}" data-hi="${i}">
+              <div style="width:100%;">
+                <div class="row-between">
+                  <div class="ap-name">${h.name}</div>
+                  <span class="mono" style="font-size:0.74rem;color:var(--primary);">${h.ip}</span>
+                </div>
+                <div class="ap-meta">${h.vendor} · <span class="mono">${h.cat}</span></div>
+                ${state.selectedHost === i ? `
+                  <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--outline-var);display:flex;flex-wrap:wrap;gap:5px;">
+                    ${h.ports.map(([p, s]) => `<span class="tag mono ${s==="OPEN"?"open":s==="FILTERED"?"filt":"closed"}">:${p} ${s}</span>`).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            </div>
+          `).join("")}
+        `;
+      } else if (state.netSub === "topo") {
+        const leg = t("topoLegend");
+        content = `
+          <div class="row-between" style="margin-bottom:8px;">
+            <div class="seg-row" style="margin:0;">
+              <button class="seg-btn ${state.topoMode==="2d"?"active":""}" id="t2d">2D Radial</button>
+              <button class="seg-btn ${state.topoMode==="3d"?"active":""}" id="t3d">3D Orbit</button>
+            </div>
+            <button class="ctrl-btn" id="tSpin" style="padding:4px 9px;">↻</button>
+          </div>
+          <div class="canvas-box">
+            <canvas id="topoCanvas" width="356" height="330"></canvas>
+          </div>
+          <div class="row-between" style="margin-top:8px;font-size:0.69rem;color:var(--muted);">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span><b style="color:var(--secondary)">●</b> ${leg[0]}</span>
+              <span><b style="color:var(--primary)">●</b> ${leg[1]}</span>
+              <span><b style="color:var(--tertiary)">●</b> ${leg[2]}</span>
+              <span><b style="color:var(--error)">●</b> ${leg[3]}</span>
+            </div>
+            <span class="mono">${HOSTS.length} ${t("nodes")}</span>
+          </div>
+        `;
+      } else {
+        content = `
+          <div class="m3-card">
+            <div class="row-between">
+              <div><strong>Network Guard</strong><div style="font-size:0.72rem;color:var(--muted);">WorkManager · 4h interval</div></div>
+              <button class="seg-btn cyan active" id="btnAddAlert">+ Alert</button>
+            </div>
+          </div>
+          ${state.guardLog.map(g => `
+            <div class="m3-card ${g.sev}">
+              <div class="row-between">
+                <strong style="font-size:0.78rem;">${state.lang==="en"?g.msgEn:g.msgFr}</strong>
+                <span class="mono" style="font-size:0.7rem;color:var(--muted);">${g.ts}</span>
+              </div>
+            </div>
+          `).join("")}
+        `;
+      }
+
+      $("phoneBody").innerHTML = subNav + content;
+      $("phoneBody").querySelectorAll("[data-ns]").forEach(b => b.onclick = () => { state.netSub = b.dataset.ns; renderNetworkTab(); });
+
+      if (state.netSub === "rf") {
+        $("phoneBody").querySelectorAll("[data-bd]").forEach(b => b.onclick = () => { state.rfBand = b.dataset.bd; renderNetworkTab(); });
+        $("rfViewBtn").onclick = () => { state.rfView = state.rfView === "list" ? "spec" : "list"; renderNetworkTab(); };
+        if (state.rfView === "spec") drawSpectrumCanvas();
+      } else if (state.netSub === "lan") {
+        $("phoneBody").querySelectorAll("[data-hi]").forEach(el => el.onclick = () => {
+          const idx = Number(el.dataset.hi);
+          state.selectedHost = state.selectedHost === idx ? null : idx;
+          renderNetworkTab();
+        });
+        $("btnRescan").onclick = () => { state.selectedHost = 0; renderNetworkTab(); };
+      } else if (state.netSub === "topo") {
+        $("t2d").onclick = () => { state.topoMode = "2d"; renderNetworkTab(); };
+        $("t3d").onclick = () => { state.topoMode = "3d"; renderNetworkTab(); };
+        $("tSpin").onclick = () => { state.topoAngle += 0.65; drawTopologyCanvas(); };
+        drawTopologyCanvas();
+      } else if (state.netSub === "guard") {
+        $("btnAddAlert").onclick = () => {
+          state.guardLog.unshift({ ts: "Now", msgEn: "New device 10.42.0.204 (Espressif IoT) detected", msgFr: "Nouvel appareil 10.42.0.204 (Espressif IoT) détecté", sev: "warn" });
+          renderNetworkTab();
+        };
+      }
+    }
+
+    function drawSpectrumCanvas() {
+      const cv = $("specCanvas"); if (!cv) return;
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--canvas-grid");
+      for (let y = 30; y < H - 20; y += 35) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      const colors = ["#00E5FF", "#00E676", "#FFB300", "#A78BFA", "#FF5252"];
+      const list = state.rfBand === "ALL" ? APS : APS.filter(a => a.band === state.rfBand);
+      list.forEach((ap, i) => {
+        const cx = 42 + (i * 48) % (W - 84);
+        const bw = ap.w >= 160 ? 58 : ap.w >= 80 ? 40 : 24;
+        const topY = Math.max(22, Math.min(H - 40, ((-ap.rssi - 30) / 65) * (H - 55) + 18));
+        ctx.beginPath();
+        ctx.moveTo(cx - bw, H - 22);
+        ctx.quadraticCurveTo(cx, topY - 22, cx + bw, H - 22);
+        ctx.strokeStyle = colors[i % colors.length];
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = colors[i % colors.length] + "28";
+        ctx.fill();
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text");
+        ctx.font = "600 10px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(ap.ssid.slice(0, 10), cx, Math.max(14, topY));
+      });
+    }
+
+    function drawTopologyCanvas() {
+      const cv = $("topoCanvas"); if (!cv) return;
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2;
+      const cs = getComputedStyle(document.documentElement);
+      ctx.clearRect(0, 0, W, H);
+      [54, 102, 146].forEach(r => {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r, state.topoMode === "3d" ? r * 0.58 : r, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = cs.getPropertyValue("--canvas-grid-major");
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      const stCol = {
+        known: cs.getPropertyValue("--secondary").trim(),
+        watched: cs.getPropertyValue("--primary").trim(),
+        unknown: cs.getPropertyValue("--tertiary").trim(),
+        offline: cs.getPropertyValue("--error").trim()
+      };
+      HOSTS.forEach((h, idx) => {
+        if (idx === 0) return;
+        const ang = state.topoAngle + (idx / (HOSTS.length - 1)) * Math.PI * 2;
+        const rad = idx % 2 === 0 ? 132 : 86;
+        const x = cx + Math.cos(ang) * rad;
+        const y = cy + Math.sin(ang) * (state.topoMode === "3d" ? rad * 0.58 : rad);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y);
+        ctx.strokeStyle = stCol[h.status] + "66"; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = stCol[h.status]; ctx.fill();
+        ctx.fillStyle = cs.getPropertyValue("--text").trim();
+        ctx.font = "600 10px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(h.name.slice(0, 12), x, y + 17);
+      });
+      ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fillStyle = stCol.known; ctx.fill();
+      ctx.fillStyle = cs.getPropertyValue("--text").trim();
+      ctx.font = "700 10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("gw-core-01", cx, cy + 21);
+    }
+
+    function renderMapperTab() {
+      const grad = (RAMPS[state.mapPalette] || RAMPS.THERMAL).map(c => `rgb(${c[0]},${c[1]},${c[2]})`).join(",");
+      $("phoneBody").innerHTML = `
+        <div class="row-between" style="margin-bottom:6px;font-size:0.73rem;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="tag mono" style="border-color:var(--tertiary);color:var(--tertiary);">${state.mapTrack}</span>
+            <span class="mono">${(state.samples.length * 1.8).toFixed(1)}m · ${state.samples.length}pts</span>
+          </div>
+          <span class="mono" style="color:var(--secondary);">W -44 · MOS 4.2</span>
+        </div>
+
+        <div class="row-between" style="margin-bottom:7px;gap:6px;">
+          <div class="seg-row" style="margin:0;">
+            ${["ARCore","VIO","PDR"].map(m => `<button class="seg-btn cyan ${state.mapTrack===m?"active":""}" data-mt="${m}" style="padding:4px 8px;font-size:0.7rem;">${m}</button>`).join("")}
+          </div>
+          <div class="seg-row" style="margin:0;">
+            ${["RSSI","Diff Δ"].map(l => `<button class="seg-btn cyan ${state.mapLayer===l?"active":""}" data-ml="${l}" style="padding:4px 8px;font-size:0.7rem;">${l}</button>`).join("")}
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:0.68rem;" class="mono">
+          <span>${state.mapLayer==="RSSI" ? "-90" : "-15dB"}</span>
+          <div class="legend-bar" style="background:${state.mapLayer==="RSSI" ? `linear-gradient(90deg,${grad})` : "linear-gradient(90deg,#FF5252,#94A3B8,#00E676)"};"></div>
+          <span>${state.mapLayer==="RSSI" ? "-30" : "+15dB"}</span>
+          <select id="palSel" style="background:var(--surface);color:var(--text);border:1px solid var(--outline);border-radius:6px;font-size:0.66rem;padding:2px 4px;">
+            ${Object.keys(RAMPS).map(p => `<option value="${p}" ${state.mapPalette===p?"selected":""}>${p}</option>`).join("")}
+          </select>
+        </div>
+
+        <div class="canvas-box" style="margin-bottom:8px;">
+          <canvas id="mapCanvas" width="356" height="310" style="cursor:crosshair;"></canvas>
+        </div>
+
+        <div class="row-between" style="margin-bottom:8px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.74rem;cursor:pointer;">
+            <input type="checkbox" id="wallChk" ${state.wallActive?"checked":""} />
+            <span>${t("wallLabel")}</span>
+          </label>
+          <button class="ctrl-btn" id="btnClrMap" style="padding:3px 8px;font-size:0.7rem;">${t("clearPts")}</button>
+        </div>
+
+        <button class="map-cta ${state.walking?"stop":""}" id="btnWalk">
+          ${state.walking ? t("stopWalk") : t("startWalk")}
+        </button>
+        <div style="text-align:center;font-size:0.69rem;color:var(--muted);margin-top:6px;">${t("mapTip")}</div>
+      `;
+
+      $("phoneBody").querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { state.mapTrack = b.dataset.mt; renderMapperTab(); });
+      $("phoneBody").querySelectorAll("[data-ml]").forEach(b => b.onclick = () => { state.mapLayer = b.dataset.ml; renderMapperTab(); });
+      $("palSel").onchange = (e) => { state.mapPalette = e.target.value; renderMapperTab(); };
+      $("wallChk").onchange = (e) => { state.wallActive = e.target.checked; drawIdwHeatmap(); };
+      $("btnClrMap").onclick = () => { state.samples = [{ x: 0.25, y: 0.30, rssi: -45, base: -53 }]; renderMapperTab(); };
+      $("btnWalk").onclick = () => toggleWalk(!state.walking);
+
+      const cv = $("mapCanvas");
+      cv.onclick = (e) => {
+        const rect = cv.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const ny = (e.clientY - rect.top) / rect.height;
+        addMapSample(nx, ny);
+      };
+      drawIdwHeatmap();
+    }
+
+    function computeSimulatedRssi(nx, ny) {
+      const dist = Math.hypot((nx - 0.24) * 28, (ny - 0.28) * 24) + 0.8;
+      let rssi = -38 - 28 * Math.log10(dist);
+      if (state.wallActive && nx > 0.52 && ny > 0.15 && ny < 0.85) rssi -= 18;
+      return Math.max(-92, Math.min(-34, Math.round(rssi)));
+    }
+
+    function addMapSample(nx, ny) {
+      const rssi = computeSimulatedRssi(nx, ny);
+      const base = rssi - Math.round((0.5 - nx) * 14);
+      state.samples.push({ x: nx, y: ny, rssi, base });
+      if (state.samples.length > 42) state.samples.shift();
+      renderMapperTab();
+    }
+
+    function toggleWalk(on) {
+      state.walking = on;
+      clearInterval(state.walkTimer);
+      if (on) {
+        state.walkTimer = setInterval(() => {
+          const last = state.samples[state.samples.length - 1] || { x: 0.3, y: 0.3 };
+          const nx = Math.max(0.12, Math.min(0.88, last.x + (Math.random() - 0.44) * 0.13));
+          const ny = Math.max(0.14, Math.min(0.86, last.y + (Math.random() - 0.46) * 0.13));
+          addMapSample(nx, ny);
+        }, 700);
+      }
+      if (state.tab === "mapper") renderMapperTab();
+    }
+
+    function drawIdwHeatmap() {
+      const cv = $("mapCanvas"); if (!cv) return;
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      const cs = getComputedStyle(document.documentElement);
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.strokeStyle = cs.getPropertyValue("--canvas-grid");
+      for (let x = 0; x < W; x += 22) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      const cell = 8;
+      const maskR = 0.28;
+      for (let gx = 0; gx < W; gx += cell) {
+        for (let gy = 0; gy < H; gy += cell) {
+          const nx = (gx + cell * 0.5) / W;
+          const ny = (gy + cell * 0.5) / H;
+          let num = 0, den = 0, minD = 9;
+          for (const s of state.samples) {
+            const d = Math.hypot(nx - s.x, ny - s.y);
+            if (d < minD) minD = d;
+            const val = state.mapLayer === "RSSI"
+              ? (s.rssi - (state.wallActive && nx > 0.52 && s.x <= 0.52 ? 12 : 0))
+              : (s.rssi - s.base);
+            const w = 1 / (d * d + 0.0008);
+            num += w * val; den += w;
+          }
+          if (minD <= maskR && den > 0) {
+            const v = num / den;
+            ctx.fillStyle = state.mapLayer === "RSSI"
+              ? rampColor((v + 90) / 60, state.mapPalette, 0.72)
+              : deltaColor(v);
+            ctx.fillRect(gx, gy, cell, cell);
+          }
+        }
+      }
+
+      if (state.wallActive) {
+        ctx.strokeStyle = "#FF5252";
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(W * 0.52, H * 0.15); ctx.lineTo(W * 0.52, H * 0.85); ctx.stroke();
+        ctx.fillStyle = "#FF5252";
+        ctx.font = "700 9px ui-monospace, monospace";
+        ctx.fillText("STEEL -20dB", W * 0.54, H * 0.18);
+      }
+
+      ctx.beginPath();
+      state.samples.forEach((s, i) => {
+        if (i === 0) ctx.moveTo(s.x * W, s.y * H);
+        else ctx.lineTo(s.x * W, s.y * H);
+      });
+      ctx.strokeStyle = cs.getPropertyValue("--primary").trim();
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      state.samples.forEach((s, i) => {
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, i === state.samples.length - 1 ? 5 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0 ? "#A78BFA" : "#FFFFFF";
+        ctx.fill();
+      });
+
+      ctx.beginPath(); ctx.arc(W * 0.24, H * 0.28, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#00E676"; ctx.fill();
+      ctx.fillStyle = "#FFFFFF"; ctx.font = "700 9px ui-monospace, monospace";
+      ctx.fillText("AP U7-LR", W * 0.24 + 9, H * 0.28 + 3);
+    }
+
+    function renderToolsTab() {
+      const cats = t("cats");
+      const q = state.toolSearch.toLowerCase();
+      const list = TOOLS_24.filter(x =>
+        (state.toolCat === "all" || x.cat === state.toolCat) &&
+        (!q || x.n.toLowerCase().includes(q) || x.d.toLowerCase().includes(q))
+      );
+
+      $("phoneBody").innerHTML = `
+        <input class="search-in" id="toolSearch" placeholder="${t("searchTools")}" value="${state.toolSearch}" />
+        <div class="seg-row">
+          ${Object.entries(cats).map(([k, lbl]) => `<button class="seg-btn ${state.toolCat===k?"active":""}" data-tc="${k}" style="font-size:0.7rem;padding:5px 8px;">${lbl}</button>`).join("")}
+        </div>
+        <div class="tools-2">
+          ${list.map(tl => `
+            <button class="tool-card" data-ta="${tl.action}">
+              <span class="tag mono" style="color:var(--primary);border-color:var(--outline);">${tl.cat.toUpperCase()}</span>
+              <div class="tool-t">${tl.n}</div>
+              <div class="tool-d">${tl.d}</div>
+            </button>
+          `).join("")}
+        </div>
+      `;
+
+      $("toolSearch").oninput = (e) => { state.toolSearch = e.target.value; renderToolsTab(); $("toolSearch").focus(); };
+      $("phoneBody").querySelectorAll("[data-tc]").forEach(b => b.onclick = () => { state.toolCat = b.dataset.tc; renderToolsTab(); });
+      $("phoneBody").querySelectorAll("[data-ta]").forEach(b => b.onclick = () => {
+        const a = b.dataset.ta;
+        if (a === "diagnose") openSmartDiagnoseSheet();
+        else if (a === "vlsm") openVlsmSheet();
+        else if (a === "privacy") openPrivacySheet();
+        else if (a === "lan") { state.tab = "network"; state.netSub = "lan"; renderPhone(); }
+        else if (a === "guard") { state.tab = "network"; state.netSub = "guard"; renderPhone(); }
+        else { state.tab = "status"; renderPhone(); }
+      });
+    }
+
+    function openSheet(title, html) {
+      $("sheetTitle").textContent = title;
+      $("sheetBody").innerHTML = html;
+      $("sheet").classList.add("open");
+    }
+    $("sheetClose").onclick = () => $("sheet").classList.remove("open");
+
+    function openSmartDiagnoseSheet() {
+      const ok = state.diagHealthy;
+      const g = ok ? ["A", 94, "var(--secondary)"] : ["D", 53, "var(--tertiary)"];
+      const scores = ok ? [["A",95],["A",92],["A",94],["A",91]] : [["D",50],["C",60],["D",55],["D",50]];
+      const labels = state.lang === "en" ? ["Web","4K Stream","VoIP","Gaming"] : ["Web","Stream 4K","Appels","Gaming"];
+
+      openSheet("Smart Diagnose", `
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="tag mono open">✓ Wi-Fi</span>
+          <span class="tag mono ${ok?"open":"closed"}">${ok?"✓":"!"} GW</span>
+          <span class="tag mono open">✓ WAN/DNS</span>
+          <span class="tag mono ${ok?"open":"filt"}">${ok?"✓":"!"} Sec</span>
+        </div>
+        <div class="m3-card ${ok?"":"warn"}">
+          <div style="display:flex;gap:10px;align-items:center;">
+            <div class="mono" style="width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.2rem;background:color-mix(in srgb,${g[2]} 18%,transparent);color:${g[2]};">${g[0]}</div>
+            <div>
+              <div style="font-size:0.7rem;color:var(--primary);font-weight:700;">Network Story</div>
+              <div style="font-size:0.82rem;font-weight:700;">${ok ? (state.lang==="en"?"Optimal link — Grade A (94/100)":"Lien optimal — Note A (94/100)") : (state.lang==="en"?"Gateway latency & WPS active — Grade D (53/100)":"Passerelle dégradée & WPS actif — Note D (53/100)")}</div>
+            </div>
+          </div>
+          <p style="font-size:0.72rem;color:var(--muted);margin-top:8px;">
+            ${ok ? "5 GHz ch 116 (-44 dBm, congestion 18/100). GW 10.42.0.1: 4.2 ms. DNS: 14 ms. WPA3-SAE + PMF OK."
+                 : "5 GHz ch 116 (-44 dBm). GW 10.42.0.1: packet loss 12%. DNS 166 ms. RF Security: MODERATE (WPS enabled on legacy AP)."}
+          </p>
+        </div>
+        <div class="grade-row">
+          ${scores.map((s, i) => `
+            <div class="grade-box" style="border-color:color-mix(in srgb,${g[2]} 55%,transparent);">
+              <div class="grade-letter mono" style="color:${g[2]};">${s[0]}</div>
+              <div style="font-size:0.65rem;">${labels[i]}</div>
+              <div class="mono" style="font-size:0.64rem;color:var(--muted);">${s[1]}</div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="row-between" style="gap:6px;margin:10px 0;">
+          <button class="map-cta" id="sdAskAi" style="font-size:0.75rem;padding:8px;">✦ PingLynx AI</button>
+          <button class="ctrl-btn" id="sdToggle" style="font-size:0.72rem;white-space:nowrap;">${ok ? t("diagIssue") : t("diagHealthy")}</button>
+        </div>
+        ${!ok ? `
+          <div class="m3-card err"><strong style="font-size:0.76rem;color:var(--error);">CRITICAL</strong> <span style="font-size:0.76rem;">Gateway packet loss on 10.42.0.1</span></div>
+          <div class="m3-card warn"><strong style="font-size:0.76rem;color:var(--tertiary);">HIGH</strong> <span style="font-size:0.76rem;">Disable WPS &amp; enforce PMF on LEGACY-PRINTER-AP</span></div>
+        ` : `<div class="m3-card"><strong style="font-size:0.76rem;color:var(--secondary);">PASS</strong> <span style="font-size:0.76rem;">0 critical issues · Ready for VoIP / Roaming MOS</span></div>`}
+      `);
+
+      $("sdToggle").onclick = () => { state.diagHealthy = !state.diagHealthy; openSmartDiagnoseSheet(); renderPhone(); };
+      $("sdAskAi").onclick = () => openAiSheet("Why is my Smart Diagnose score D?");
+    }
+
+    function openVlsmSheet() {
+      openSheet(t("vlsmTitle"), `
+        <div class="m3-card">
+          <div style="font-weight:700;font-size:0.8rem;margin-bottom:6px;">IPv4 VLSM Subnet Calculator</div>
+          <input class="search-in mono" id="cidrIn" value="10.42.0.0/22" />
+          <div id="cidrOut" class="mono" style="font-size:0.74rem;line-height:1.6;"></div>
+        </div>
+        <div class="m3-card">
+          <div style="font-weight:700;font-size:0.8rem;margin-bottom:6px;">PoE Switch Budget (+20% Headroom)</div>
+          <div class="row-between" style="font-size:0.75rem;margin-bottom:6px;">
+            <span>APs (U7-LR · 14W)</span>
+            <input type="range" id="apCnt" min="1" max="16" value="6" />
+            <strong class="mono" id="apCntLbl">6</strong>
+          </div>
+          <div id="poeOut" class="mono" style="font-size:0.74rem;color:var(--primary);"></div>
+        </div>
+      `);
+      const calcCidr = () => {
+        const raw = $("cidrIn").value.trim();
+        const m = raw.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/);
+        if (!m || Number(m[5]) > 32) { $("cidrOut").textContent = "Invalid CIDR (e.g. 10.42.0.0/22)"; return; }
+        const p = Number(m[5]);
+        const ip = ((+m[1]<<24)|(+m[2]<<16)|(+m[3]<<8)|+m[4]) >>> 0;
+        const mask = p === 0 ? 0 : (0xFFFFFFFF << (32 - p)) >>> 0;
+        const net = (ip & mask) >>> 0;
+        const bcast = (net | (~mask >>> 0)) >>> 0;
+        const fmt = (n) => `${(n>>>24)&255}.${(n>>>16)&255}.${(n>>>8)&255}.${n&255}`;
+        const hosts = p >= 31 ? (p === 32 ? 1 : 2) : Math.pow(2, 32 - p) - 2;
+        $("cidrOut").innerHTML = `Network: <b>${fmt(net)}/${p}</b><br>Mask: ${fmt(mask)}<br>Broadcast: ${fmt(bcast)}<br>Usable Hosts: <b style="color:var(--secondary)">${hosts.toLocaleString()}</b>`;
+      };
+      const calcPoe = () => {
+        const n = Number($("apCnt").value);
+        $("apCntLbl").textContent = n;
+        const rawW = n * 14;
+        const reqW = (rawW * 1.2).toFixed(1);
+        $("poeOut").textContent = `Base: ${rawW} W · With 20% headroom: ${reqW} W (802.3af/at)`;
+      };
+      $("cidrIn").oninput = calcCidr;
+      $("apCnt").oninput = calcPoe;
+      calcCidr(); calcPoe();
+    }
+
+    function openPrivacySheet() {
+      const delta = (state.emfBase - 45).toFixed(1);
+      openSheet(t("emfTitle"), `
+        <div class="m3-card">
+          <div class="row-between">
+            <div><strong>EMF Magnetometer</strong><div style="font-size:0.72rem;color:var(--muted);">Baseline 45.0 µT · Alert Δ 45 µT</div></div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:${Math.abs(delta)>40?"var(--error)":"var(--secondary)"};">${state.emfBase.toFixed(1)} µT</div>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, state.emfBase)}%;background:${Math.abs(delta)>40?"var(--error)":"var(--primary)"};"></div></div>
+          <button class="seg-btn cyan active" id="emfSpike">${state.lang==="en"?"Simulate Magnet Spike":"Simuler pic magnétique"}</button>
+        </div>
+        <div class="m3-card">
+          <strong style="font-size:0.8rem;">BLE Trackers Watch (AirTag / SmartTag / Tile)</strong>
+          <div class="ap-item" style="margin-top:8px;">
+            <div><div class="ap-name">Unknown DULT Beacon</div><div class="ap-meta mono">Sightings: 1 / 2 · Below alert threshold</div></div>
+            <span class="mono" style="color:var(--tertiary);font-weight:700;">-78 dBm</span>
+          </div>
+        </div>
+      `);
+      $("emfSpike").onclick = () => {
+        state.emfBase = state.emfBase > 80 ? 46.2 : 98.4;
+        openPrivacySheet();
+      };
+    }
+
+    function openAiSheet(autoQuery) {
+      const respond = (q) => {
+        const isFr = state.lang === "fr";
+        const ans = isFr
+          ? `[Outils exécutés : get_wifi_status, get_security_audit] Lien 5 GHz canal 116 excellent (-44 dBm), mais un AP hérité (LEGACY-PRINTER-AP) diffuse avec WPS actif sur le canal 11. Action prioritaire : désactiver WPS et imposer WPA2-AES/PMF.`
+          : `[Tools run: get_wifi_status, get_security_audit] 5 GHz ch 116 link is strong (-44 dBm), but LEGACY-PRINTER-AP broadcasts with WPS enabled on ch 11. Top action: disable WPS and enforce WPA2-AES/PMF.`;
+        state.aiLog.push({ u: q, a: ans });
+        openAiSheet();
+      };
+      if (autoQuery) { respond(autoQuery); return; }
+
+      openSheet("PingLynx AI", `
+        <div class="m3-card" style="font-size:0.72rem;color:var(--muted);">${t("aiAnon")}</div>
+        <div style="font-size:0.75rem;margin-bottom:6px;">${t("aiPromptHint")}</div>
+        <div class="seg-row">
+          <button class="seg-btn cyan active" data-aq="Audit RF security">Audit RF</button>
+          <button class="seg-btn cyan active" data-aq="Best 5GHz channel?">Best Ch</button>
+          <button class="seg-btn cyan active" data-aq="Explain Smart Diagnose">Diagnose</button>
+        </div>
+        ${state.aiLog.map(m => `
+          <div class="m3-card" style="border-color:var(--primary);"><strong style="font-size:0.74rem;color:var(--primary);">You</strong><div style="font-size:0.76rem;">${m.u}</div></div>
+          <div class="m3-card"><strong style="font-size:0.74rem;color:var(--secondary);">PingLynx Local Expert</strong><div style="font-size:0.75rem;margin-top:3px;">${m.a}</div></div>
+        `).join("")}
+      `);
+      $("sheetBody").querySelectorAll("[data-aq]").forEach(b => b.onclick = () => respond(b.dataset.aq));
+    }
+
+    function openPreflightSheet() {
+      const done = state.preflightPending === 0;
+      openSheet(t("preflightTitle"), `
+        <div class="m3-card">
+          <div class="ap-item"><span>ACCESS_FINE_LOCATION</span><span class="tag open mono">OK</span></div>
+          <div class="ap-item"><span>Location Services &amp; Wi-Fi</span><span class="tag open mono">OK</span></div>
+          <div class="ap-item"><span>Wi-Fi Scan Throttling</span><span class="tag ${done?"open":"filt"} mono">${done?"OFF":"THROTTLED"}</span></div>
+          <div class="ap-item"><span>Battery Optimization</span><span class="tag ${done?"open":"filt"} mono">${done?"EXEMPT":"WARN"}</span></div>
+        </div>
+        ${done
+          ? `<div class="m3-card" style="color:var(--secondary);font-size:0.8rem;font-weight:600;">✓ ${t("preflightDone")}</div>`
+          : `<button class="map-cta" id="pfFix">${t("preflightFix")}</button>`}
+      `);
+      if (!done) $("pfFix").onclick = () => { state.preflightPending = 0; openPreflightSheet(); updateTopBar(); };
+    }
+
+    function openPresetSheet() {
+      openSheet(t("presetTitle"), `
+        <div class="qa-grid" style="grid-template-columns:1fr;">
+          <button class="qa-tile" id="prWh" style="${state.preset==="METAL_WAREHOUSE"?"border-color:var(--primary);":""}">
+            <div><strong>METAL_WAREHOUSE</strong><div style="font-size:0.7rem;color:var(--muted);">antiMetalGyroOnly=true · n=2.8 · IDW 1.0m</div></div>
+          </button>
+          <button class="qa-tile" id="prOff" style="${state.preset==="OFFICE"?"border-color:var(--primary);":""}">
+            <div><strong>OFFICE</strong><div style="font-size:0.7rem;color:var(--muted);">antiMetalGyroOnly=false · n=3.5 · IDW 0.75m</div></div>
+          </button>
+        </div>
+      `);
+      $("prWh").onclick = () => { state.preset = "METAL_WAREHOUSE"; $("sheet").classList.remove("open"); renderPhone(); };
+      $("prOff").onclick = () => { state.preset = "OFFICE"; $("sheet").classList.remove("open"); renderPhone(); };
+    }
+
+    $("phoneNav").querySelectorAll(".bnav-btn").forEach(b => {
+      b.onclick = () => { state.tab = b.dataset.tab; $("sheet").classList.remove("open"); renderPhone(); };
+    });
+    $("btnAi").onclick = () => openAiSheet();
+    $("btnPreflight").onclick = () => openPreflightSheet();
+    $("btnPreset").onclick = () => openPresetSheet();
+
+    $("langToggle").onclick = () => { state.lang = state.lang === "en" ? "fr" : "en"; applyStaticI18n(); };
+    $("themeToggle").onclick = () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      applyStaticI18n();
+    };
+
+    document.querySelectorAll("[data-copy]").forEach(btn => {
+      btn.onclick = async () => {
+        const text = $(btn.dataset.copy).textContent;
+        try { await navigator.clipboard.writeText(text); } catch {}
+        btn.textContent = t("copied");
+        setTimeout(() => { btn.textContent = t("copy"); }, 1400);
+      };
+    });
+
+    applyStaticI18n();
+  </script>
+</body>
+</html>
