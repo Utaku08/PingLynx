@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="PingLynx v4.0.0 — Offline-First RF Mapping, Multi-Radio Diagnostics &amp; Sysadmin Suite for Android">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090D12" />
+      <stop offset="55%" stop-color="#0B0F14" />
+      <stop offset="100%" stop-color="#101824" />
+    </linearGradient>
+    <radialGradient id="rfGlow1" cx="78%" cy="46%" r="32%">
+      <stop offset="0%" stop-color="#00E676" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#00E5FF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="rfGlow2" cx="88%" cy="28%" r="22%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.30" />
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="minorGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#16202C" stroke-width="1" />
+    </pattern>
+    <pattern id="majorGrid" width="128" height="128" patternUnits="userSpaceOnUse">
+      <rect width="128" height="128" fill="url(#minorGrid)" />
+      <path d="M 128 0 L 0 0 0 128" fill="none" stroke="#243447" stroke-width="1.2" />
+    </pattern>
+    <linearGradient id="cyanEm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#00E676" />
+    </linearGradient>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  
+  <rect width="1280" height="640" fill="url(#bgGrad)" />
+  <rect width="1280" height="640" fill="url(#majorGrid)" opacity="0.65" />
+
+  
+  <rect width="1280" height="640" fill="url(#rfGlow1)" />
+  <rect width="1280" height="640" fill="url(#rfGlow2)" />
+  <g transform="translate(1010,320)" fill="none">
+    <circle r="290" stroke="#243447" stroke-width="1.2" />
+    <circle r="215" stroke="#243447" stroke-width="1.2" stroke-dasharray="6 6" />
+    <circle r="140" stroke="#00E5FF" stroke-opacity="0.35" stroke-width="1.4" />
+    <circle r="72" stroke="#00E676" stroke-opacity="0.55" stroke-width="1.6" />
+    <line x1="-290" y1="0" x2="290" y2="0" stroke="#1E293B" stroke-width="1" />
+    <line x1="0" y1="-290" x2="0" y2="290" stroke="#1E293B" stroke-width="1" />
+    
+    <path d="M -120 95 Q -40 40 0 0 T 98 -88" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round" filter="url(#softGlow)" />
+    <circle cx="-120" cy="95" r="5" fill="#A78BFA" />
+    <circle cx="0" cy="0" r="7" fill="#00E676" filter="url(#softGlow)" />
+    <circle cx="98" cy="-88" r="6" fill="#00E5FF" filter="url(#softGlow)" />
+  </g>
+
+  
+  <g transform="translate(88,184)">
+    <rect width="240" height="240" rx="44" fill="#10161E" stroke="#283546" stroke-width="2.5" />
+    <circle cx="120" cy="120" r="92" fill="none" stroke="#1E293B" stroke-width="1.5" />
+    <circle cx="120" cy="120" r="64" fill="none" stroke="#1E293B" stroke-width="1.2" />
+    
+    <g fill="none" stroke-linecap="round" stroke-width="6.5" filter="url(#softGlow)">
+      <path d="M 86 70 A 48 48 0 0 1 154 70" stroke="#00E5FF" />
+      <path d="M 95 82 A 34 34 0 0 1 145 82" stroke="#00E676" />
+      <path d="M 105 94 A 20 20 0 0 1 135 94" stroke="#00E5FF" />
+    </g>
+    
+    <path d="M 76 62 L 94 106 L 146 106 L 164 62 L 168 118 L 184 146 L 146 184 L 120 194 L 94 184 L 56 146 L 72 118 Z" fill="#141B24" stroke="#00E5FF" stroke-width="5.5" stroke-linejoin="round" />
+    
+    <polygon points="76,46 82,66 70,66" fill="#00E676" />
+    <polygon points="164,46 170,66 158,66" fill="#00E676" />
+    
+    <polygon points="84,132 106,138 98,148 82,142" fill="#00E5FF" filter="url(#softGlow)" />
+    <polygon points="156,132 134,138 142,148 158,142" fill="#00E5FF" filter="url(#softGlow)" />
+    <polygon points="113,156 127,156 120,166" fill="#00E5FF" />
+    <path d="M 103 172 L 120 179 L 137 172" fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" />
+    <line x1="68" y1="150" x2="86" y2="156" stroke="#00E676" stroke-width="2.5" stroke-linecap="round" />
+    <line x1="172" y1="150" x2="154" y2="156" stroke="#00E676" stroke-width="2.5" stroke-linecap="round" />
+  </g>
+
+  
+  <g transform="translate(376,225)" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Inter, Roboto, sans-serif">
+    <text x="0" y="64" font-size="82" font-weight="800" letter-spacing="-2" fill="#E6EDF6">PingLynx</text>
+    <g transform="translate(374,16)">
+      <rect width="106" height="40" rx="20" fill="#063844" stroke="#00E5FF" stroke-width="1.8" />
+      <text x="53" y="26" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#00E5FF">v4.0.0</text>
+    </g>
+
+    <text x="2" y="114" font-size="25" font-weight="400" fill="#94A3B8">Offline-First RF Mapping, Multi-Radio Diagnostics</text>
+    <text x="2" y="148" font-size="25" font-weight="400" fill="#94A3B8">&amp; Sysadmin Suite for Android</text>
+
+    
+    <g transform="translate(0,186)" font-size="15" font-weight="600" fill="#E6EDF6">
+      <rect x="0" y="0" width="132" height="36" rx="18" fill="#141B24" stroke="#283546" stroke-width="1.4" />
+      <circle cx="20" cy="18" r="4.5" fill="#00E676" />
+      <text x="34" y="23">Android 11+</text>
+
+      <rect x="146" y="0" width="184" height="36" rx="18" fill="#141B24" stroke="#283546" stroke-width="1.4" />
+      <circle cx="166" cy="18" r="4.5" fill="#00E5FF" />
+      <text x="180" y="23">24 Gradle Modules</text>
+
+      <rect x="344" y="0" width="156" height="36" rx="18" fill="#141B24" stroke="#283546" stroke-width="1.4" />
+      <circle cx="364" cy="18" r="4.5" fill="#00E676" />
+      <text x="378" y="23">Play-Store-Free</text>
+
+      <rect x="514" y="0" width="128" height="36" rx="18" fill="#141B24" stroke="#283546" stroke-width="1.4" />
+      <circle cx="534" cy="18" r="4.5" fill="#00E5FF" />
+      <text x="548" y="23">MIT License</text>
+    </g>
+  </g>
+
+  
+  <rect x="0" y="634" width="1280" height="6" fill="url(#cyanEm)" />
+</svg>
